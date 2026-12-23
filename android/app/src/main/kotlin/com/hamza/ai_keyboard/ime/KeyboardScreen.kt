@@ -10,7 +10,10 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
+import android.util.Log
 import java.util.Locale
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.core.content.ContextCompat
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
@@ -481,34 +484,96 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
                 tts = engine
                 onReady(engine)
             } else {
+                speaking = false
                 Toast.makeText(context, "Awaz wala system nahi mila",
                     Toast.LENGTH_LONG).show()
             }
         }
     }
 
+    var urduVoiceToastShown by remember { mutableStateOf(false) }
+
     fun urduVoices(engine: TextToSpeech) =
         engine.voices?.filter { it.locale.language.equals("ur", true) }
-            ?.sortedBy { it.name } ?: emptyList()
+            ?.sortedWith(compareByDescending<Voice> { it.locale.country.equals("PK", true) }
+                .thenByDescending { it.quality >= Voice.QUALITY_HIGH }
+                .thenByDescending { it.quality }
+                .thenByDescending { it.isNetworkConnectionRequired }
+                .thenBy { it.name }) ?: emptyList()
+
+    fun hasUrduScript(text: String): Boolean =
+        text.any { c ->
+            val cp = c.code
+            cp in 0x0600..0x06FF || cp in 0x0750..0x077F ||
+                cp in 0xFB50..0xFDFF || cp in 0xFE70..0xFEFF
+        }
+
+    fun looksLikeRomanUrdu(text: String): Boolean {
+        val tokens = text.lowercase().split(Regex("[^a-z]+")).filter { it.length >= 2 }
+        if (tokens.isEmpty()) return false
+        val romanSet = romanMarkers.toSet() +
+            (wordlists[Lang.ROMAN] ?: emptyList()) +
+            (extraWords[Lang.ROMAN] ?: emptyList())
+        val engSet = (wordlists[Lang.EN] ?: emptyList()).toSet() +
+            (extraWords[Lang.EN] ?: emptyList())
+        val romanHits = tokens.count { it in romanSet }
+        val engHits = tokens.count { it in engSet }
+        return romanHits > 0 && romanHits >= engHits
+    }
 
     fun speakWith(engine: TextToSpeech, text: String, urdu: Boolean) {
         val locale = if (urdu) Locale("ur", "PK") else Locale.US
-        val result = engine.setLanguage(locale)
-        if (result == TextToSpeech.LANG_MISSING_DATA ||
-            result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            Toast.makeText(context,
-                "Urdu awaz phone mein nahi hai — Settings se Urdu voice download karo",
-                Toast.LENGTH_LONG).show()
+        var ok = true
+        if (urdu) {
+            val available = engine.isLanguageAvailable(locale)
+            val missing = available == TextToSpeech.LANG_MISSING_DATA ||
+                available == TextToSpeech.LANG_NOT_SUPPORTED
+            if (missing && !urduVoiceToastShown) {
+                urduVoiceToastShown = true
+                Toast.makeText(context,
+                    "Urdu voice download karo: Settings > Text-to-speech",
+                    Toast.LENGTH_LONG).show()
+            }
+            val voices = urduVoices(engine)
+            Log.i("SunoTTS", "ur-PK available=$available urVoices=" +
+                voices.joinToString { "${it.name}|${it.locale}|q=${it.quality}|net=${it.isNetworkConnectionRequired}" })
+            val chosen = voices.firstOrNull { it.name == ttsVoiceName }
+                ?: voices.firstOrNull { it.locale.country.equals("PK", true) && it.quality >= Voice.QUALITY_HIGH }
+                ?: voices.firstOrNull { it.locale.country.equals("PK", true) }
+                ?: voices.firstOrNull { it.quality >= Voice.QUALITY_HIGH }
+                ?: voices.firstOrNull()
+            if (chosen != null) {
+                try { engine.language = chosen.locale } catch (_: Exception) {}
+                try { engine.voice = chosen } catch (_: Exception) {}
+            } else {
+                val res = engine.setLanguage(if (missing) Locale.US else locale)
+                if (res == TextToSpeech.LANG_MISSING_DATA ||
+                    res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    try { engine.setLanguage(Locale.getDefault()) } catch (_: Exception) {}
+                }
+            }
+            engine.setSpeechRate(0.92f * ttsSpeed)
+            engine.setPitch(1.0f)
+            Log.i("SunoTTS", "Urdu speak: locale=${engine.voice?.locale ?: locale} " +
+                "voice=${engine.voice?.name} quality=${engine.voice?.quality} " +
+                "rate=${0.92f * ttsSpeed} pitch=1.0")
+        } else {
+            val res = engine.setLanguage(locale)
+            if (res == TextToSpeech.LANG_MISSING_DATA ||
+                res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Toast.makeText(context, "English voice phone mein nahi hai",
+                    Toast.LENGTH_SHORT).show()
+                ok = false
+            }
+            engine.setSpeechRate(1.0f * ttsSpeed)
+            engine.setPitch(1.0f)
+            Log.i("SunoTTS", "English speak: locale=${engine.voice?.locale ?: locale} " +
+                "voice=${engine.voice?.name} rate=${1.0f * ttsSpeed} pitch=1.0")
+        }
+        if (!ok) {
             speaking = false
             return
         }
-        if (urdu) {
-            val chosen = urduVoices(engine).firstOrNull { it.name == ttsVoiceName }
-            if (chosen != null) {
-                try { engine.voice = chosen } catch (_: Exception) {}
-            }
-        }
-        engine.setSpeechRate(ttsSpeed)
         engine.setOnUtteranceProgressListener(
             object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
@@ -520,9 +585,15 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
     }
 
     fun readAloud() {
+        if (sensitive) {
+            Toast.makeText(context, "Password field — Suno band hai",
+                Toast.LENGTH_SHORT).show()
+            return
+        }
         if (speaking) {
             tts?.stop()
             speaking = false
+            Log.i("SunoTTS", "Stopped by Suno tap")
             return
         }
         val text = bridge.textBeforeCursor().trim()
@@ -531,27 +602,52 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
                 Toast.LENGTH_SHORT).show()
             return
         }
-        val isRomanScript = lang == Lang.ROMAN && text.any { it.isLetter() } &&
-            text.none { it.code in 0x0600..0x06FF }
-        if (isRomanScript) {
+        val urduScript = hasUrduScript(text)
+        val romanUrdu = !urduScript && looksLikeRomanUrdu(text)
+        if (romanUrdu) {
             val key = prefs.getString("flutter.gemini_key", "") ?: ""
             speaking = true
+            Toast.makeText(context, "Roman Urdu → Urdu script ban raha hai…",
+                Toast.LENGTH_SHORT).show()
             scope.launch {
-                val result = AiClient.ask(key,
-                    "Is Roman Urdu text ko Urdu script mein likho, sirf Urdu script wala text do, koi explanation nahi:\n$text")
+                val prompt = "Convert this Roman Urdu text to Urdu script only. " +
+                    "Return only the Urdu script, no explanation, no Roman letters: $text"
+                val reply = try {
+                    withTimeoutOrNull(8000L) { AiClient.ask(key, prompt) }
+                } catch (e: Exception) {
+                    null
+                }
                 if (!speaking) return@launch
-                val urduText = result.getOrNull()?.trim()
-                    ?.takeIf { it.isNotEmpty() } ?: text
+                val raw = reply?.getOrNull()?.trim()
+                    ?.replace("```", "")?.trim()
+                    ?.trim('"', '\'', '`')
+                val converted = raw?.takeIf { it.isNotEmpty() && hasUrduScript(it) }
+                if (converted != null) {
+                    Log.i("SunoTTS", "Roman → Urdu script: $converted")
+                    Toast.makeText(context, "Urdu: $converted",
+                        Toast.LENGTH_LONG).show()
+                } else {
+                    Log.i("SunoTTS", "Conversion failed — speaking original Roman text")
+                    Toast.makeText(context,
+                        "Conversion nahi hui — asal text bol raha hun",
+                        Toast.LENGTH_SHORT).show()
+                }
+                val toSpeak = converted ?: text
                 withEngine { engine ->
-                    if (speaking) speakWith(engine, urduText, true)
+                    if (speaking) {
+                        Log.i("SunoTTS", "Roman→Urdu speak text=$toSpeak")
+                        speakWith(engine, toSpeak, true)
+                    }
                 }
             }
             return
         }
-        val urdu = lang != Lang.EN
         speaking = true
         withEngine { engine ->
-            if (speaking) speakWith(engine, text, urdu)
+            if (speaking) {
+                Log.i("SunoTTS", "Direct speak urdu=$urduScript text=$text")
+                speakWith(engine, text, urduScript)
+            }
         }
     }
 
