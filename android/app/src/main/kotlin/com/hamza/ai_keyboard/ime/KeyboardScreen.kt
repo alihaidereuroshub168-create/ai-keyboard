@@ -21,6 +21,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -131,8 +132,145 @@ private val wordlists = mapOf(
 )
 
 private val extraWords = mapOf(
-    Lang.EN to listOf("about","after","again","all","also","always","another","any","ask","back","because","been","before","being","between","both","but","buy","can","could","day","did","does","doing","done","down","each","even","every","feel","find","first","food","free","get","give","going","gone","got","had","has","her","him","his","how","into","its","keep","kind","last","later","let","life","little","look","made","man","may","mean","might","money","most","move","must","name","need","never","next","not","now","number","off","often","once","one","other","our","out","own","part","people","place","point","put","read","really","right","room","same","say","see","seem","she","should","show","side","since","sit","something","soon","sorry","still","sure","tell","thing","think","those","three","through","too","try","turn","two","under","until","upon","use","used","wait","walk","water","way","week","what","where","which","while","who","why","without","word","world","would","write","year","young","welcome","congratulations","birthday","afternoon","care","miss","computer","keyboard","mobile","internet","office","meeting","project","application","developer","software","thank","book","letter"),
-    Lang.ROMAN to listOf("ammi","abbu","behan","beta","beti","baba","mama","chacha","khala","phupho","subah","sham","raat","din","hafta","mahina","saal","waqt","der","jaldi","khana","pani","chai","roti","salan","chawal","gosht","sabzi","phal","doodh","school","college","daftar","bazar","sheher","gaon","mohalla","gali","sarak","mobile","phone","message","call","tasveer","video","internet","computer","keyboard","bura","bara","chota","naya","purana","garam","thanda","mushkil","asan","khush","udas","thaka","bimar","mazboot","kamzor","tez","ahista","ana","jana","peena","sona","uthna","bethna","chalna","dorna","likhna","parhna","sunna","bolna","dekhna","samajhna","sochna","chahna","dena","lena","mubarak","salgirah","khushi","gham","mohabbat","dosti","rishta","shadi","bacha","paisa","rupay","mehnga","sasta","qimat","dukan","cheez","saman","kapre"),
+    Lang.EN to listOf("about","after","again","all","also","always","another","any","ask","back","because","been","before","being","between","both","but","buy","can","could","day","did","does","doing","done","down","each","even","every","feel","find","first","food","free","get","give","going","gone","got","had","has","her","him","his","how","into","its","keep","kind","last","later","let","life","little","look","made","man","may","mean","might","money","most","move","must","name","need","never","next","not","now","number","off","often","once","one","other","our","out","own","part","people","place","point","put","read","really","right","room","same","say","see","seem","she","should","show","side","since","sit","something","soon","sorry","still","sure","tell","thing","think","those","three","through","too","try","turn","two","under","until","upon","use","used","wait","walk","water","way","week","what","where","which","while","who","why","without","word","world","would","write","year","young","welcome","congratulations","birthday","afternoon","care","miss","computer","keyboard","mobile","internet","office","meeting","project","application","developer","software","thank","book","letter",
+        "able", "above", "accept", "across", "act", "add", "address", "adult", "advice", "afraid", "age",
+        "agree", "ahead", "air", "allow", "almost", "alone", "along", "already", "among", "amount",
+        "ancient", "animal", "answer", "anyone", "anything", "appear", "apple", "apply", "area", "argue",
+        "arm", "around", "arrive", "art", "asleep", "attack", "attempt", "attention", "aunt", "autumn",
+        "avoid", "awake", "away", "baby", "bad", "bag", "ball", "bank", "bar", "base", "basket", "bath",
+        "beach", "bear", "beat", "beautiful", "become", "bed", "bee", "begin", "behind", "believe", "bell",
+        "belong", "below", "belt", "bench", "better", "bill", "bird", "birth", "bite", "black", "blame",
+        "blank", "blind", "block", "blood", "blow", "blue", "board", "boat", "body", "boil", "bone",
+        "border", "born", "borrow", "boss", "bottle", "bottom", "bowl", "box", "boy", "brain", "branch",
+        "brave", "bread", "break", "breakfast", "breath", "bridge", "bright", "bring", "broad", "brown",
+        "brush", "build", "burn", "busy", "butter", "button", "cake", "calm", "camera", "camp", "candle",
+        "capital", "car", "card", "careful", "carry", "case", "cash", "castle", "catch", "cause", "ceiling",
+        "cell", "center", "century", "certain", "chain", "chair", "chalk", "chance", "change", "cheap",
+        "check", "cheese", "chicken", "chief", "child", "choice", "choose", "church", "circle", "city",
+        "class", "clean", "clear", "clever", "climb", "clock", "close", "cloth", "cloud", "club", "coast",
+        "coat", "coffee", "coin", "cold", "collect", "college", "color", "comb", "comfort", "common",
+        "company", "compare", "complete", "concern", "condition", "confirm", "connect", "consider",
+        "contain", "continue", "control", "cook", "cool", "copy", "corn", "corner", "correct", "cost",
+        "count", "country", "couple", "courage", "course", "court", "cover", "cow", "crack", "craft",
+        "crash", "crazy", "cream", "create", "credit", "crime", "cross", "crowd", "cry", "cup", "cure",
+        "curious", "current", "curtain", "custom", "customer", "cut", "cycle", "dad", "damage", "dance",
+        "danger", "dark", "date", "daughter", "dead", "deal", "dear", "death", "debate", "debt", "decide",
+        "deep", "deer", "defend", "degree", "delay", "deliver", "demand", "depend", "describe", "desert",
+        "design", "desk", "destroy", "detail", "develop", "device", "die", "difference", "difficult",
+        "dinner", "direction", "dirty", "discover", "dish", "distance", "divide", "doctor", "dog", "dollar",
+        "door", "double", "doubt", "draw", "dream", "dress", "drink", "drive", "drop", "dry", "duck",
+        "during", "dust", "duty", "ear", "early", "earn", "earth", "east", "easy", "eat", "edge",
+        "education", "effect", "effort", "egg", "eight", "either", "electric", "else", "empty", "end",
+        "enemy", "energy", "engine", "enjoy", "enough", "enter", "entire", "equal", "escape", "evening",
+        "event", "ever", "everyone", "everything", "exact", "example", "excellent", "except", "exchange",
+        "excited", "exercise", "exist", "expect", "expensive", "experience", "explain", "express", "extra",
+        "eye", "face", "fact", "factory", "fail", "fair", "fall", "family", "famous", "far", "farm",
+        "fashion", "fast", "fault", "fear", "feed", "female", "fence", "few", "field", "fight", "figure",
+        "fill", "film", "final", "fine", "finger", "finish", "fire", "fish", "fit", "five", "fix", "flag",
+        "flat", "flight", "floor", "flower", "fly", "focus", "fold", "follow", "foot", "force", "forest",
+        "forget", "fork", "form", "forward", "four", "fresh", "front", "fruit", "full", "fun", "funny",
+        "future", "game", "garden", "gas", "gate", "gather", "general", "gentle", "gift", "girl", "glad",
+        "glass", "go", "goal", "gold", "goodbye", "government", "grade", "grand", "grass", "gray", "green",
+        "ground", "group", "grow", "guard", "guess", "guest", "guide", "gun", "habit", "hair", "half",
+        "hall", "hand", "hang", "happen", "hard", "hat", "hate", "head", "health", "hear", "heart", "heat",
+        "heavy", "height", "help", "hen", "hide", "high", "hill", "history", "hit", "hold", "hole",
+        "holiday", "honest", "hope", "horse", "hospital", "hot", "hotel", "hour", "house", "human",
+        "hungry", "hunt", "hurry", "hurt", "husband", "ice", "idea", "if", "ill", "imagine", "important",
+        "improve", "include", "increase", "indeed", "industry", "inside", "instead", "interest", "invent",
+        "invite", "iron", "island", "issue", "item", "jacket", "job", "join", "joke", "journey", "joy",
+        "judge", "juice", "jump", "key", "kick", "kid", "kill", "king", "kitchen", "knee", "knife", "knock",
+        "lady", "lake", "lamp", "land", "language", "large", "late", "laugh", "law", "lay", "lazy", "lead",
+        "leaf", "learn", "leave", "left", "leg", "lend", "length", "less", "lesson", "library", "lie",
+        "lift", "light", "line", "lion", "lip", "list", "listen", "live", "load", "local", "lock", "lonely",
+        "lose", "lot", "loud", "low", "luck", "lunch", "machine", "mad", "mail", "main", "map", "march",
+        "mark", "market", "marry", "match", "matter", "meal", "meat", "medicine", "member", "memory",
+        "mention", "metal", "middle", "milk", "mind", "mine", "minute", "mirror", "mistake", "mix", "model",
+        "modern", "moment", "month", "moon", "mountain", "mouth", "movie", "music", "narrow", "nation",
+        "nature", "near", "neck", "neighbor", "news", "nobody", "noise", "none", "noon", "north", "nose",
+        "note", "nothing", "notice", "nurse", "obey", "object", "ocean", "offer", "oil", "open", "opposite",
+        "orange", "order", "outside", "oven", "owe", "owner", "page", "pain", "paint", "pair", "paper",
+        "parent", "park", "party", "pass", "past", "path", "pay", "peace", "pen", "pencil", "perfect",
+        "perhaps", "person", "pet", "photo", "pick", "picture", "piece", "pig", "pink", "plan", "plant",
+        "plate", "play", "pocket", "police", "poor", "popular", "position", "possible", "post", "pot",
+        "potato", "pound", "power", "practice", "prepare", "present", "pretty", "price", "print", "prize",
+        "problem", "produce", "promise", "proper", "protect", "proud", "prove", "pull", "push", "quarter",
+        "queen", "question", "quick", "quiet", "quite", "race", "radio", "rain", "raise", "reach", "ready",
+        "real", "reason", "receive", "record", "red", "remember", "repeat", "reply", "report", "rest",
+        "return", "rice", "rich", "ride", "ring", "rise", "river", "road", "rock", "roll", "roof", "root",
+        "rope", "round", "row", "rule", "run", "sad", "safe", "sail", "salt", "sand", "save", "scale",
+        "science", "sea", "search", "season", "seat", "second", "secret", "sell", "send", "sense",
+        "sentence", "separate", "serious", "serve", "set", "seven", "several", "shake", "shape", "share",
+        "sharp", "sheep", "sheet", "shelf", "shine", "ship", "shirt", "shoe", "shop", "short", "shoulder",
+        "shout", "sick", "sign", "silent", "silver", "simple", "sing", "single", "six", "size", "skin",
+        "skirt", "sky", "sleep", "slow", "smart", "smell", "smile", "smoke", "snow", "soft", "soil",
+        "soldier", "solve", "son", "song", "sound", "soup", "south", "space", "speak", "special", "speed",
+        "spell", "spend", "sport", "spring", "square", "stand", "star", "start", "state", "station", "stay",
+        "steal", "step", "stick", "stone", "stop", "store", "storm", "story", "straight", "strange",
+        "street", "strong", "student", "study", "stupid", "subject", "success", "sudden", "sugar", "summer",
+        "sun", "supper", "support", "suppose", "surprise", "sweet", "swim", "system", "table", "tail",
+        "talk", "tall", "taste", "tax", "teach", "team", "tear", "ten", "tent", "test", "their", "then",
+        "there", "these", "thick", "thin", "third", "thirsty", "though", "thought", "thousand", "throat",
+        "throw", "thumb", "ticket", "tie", "tight", "tired", "title", "together", "tonight", "tooth", "top",
+        "touch", "town", "toy", "track", "trade", "travel", "tree", "trip", "trouble", "true", "trust",
+        "truth", "twice", "type", "uncle", "understand", "unit", "up", "usual", "valley", "value",
+        "vegetable", "village", "visit", "voice", "wake", "wall", "war", "warm", "wash", "waste", "watch",
+        "wave", "weak", "wear", "weather", "weight", "west", "wet", "wheel", "white", "whole", "wide",
+        "wife", "wild", "win", "wind", "window", "wine", "winter", "wish", "woman", "wonder", "wood",
+        "worry", "wrong", "yard", "yellow", "yet",),
+    Lang.ROMAN to listOf("ammi","abbu","behan","beta","beti","baba","mama","chacha","khala","phupho","subah","sham","raat","din","hafta","mahina","saal","waqt","der","jaldi","khana","pani","chai","roti","salan","chawal","gosht","sabzi","phal","doodh","school","college","daftar","bazar","sheher","gaon","mohalla","gali","sarak","mobile","phone","message","call","tasveer","video","internet","computer","keyboard","bura","bara","chota","naya","purana","garam","thanda","mushkil","asan","khush","udas","thaka","bimar","mazboot","kamzor","tez","ahista","ana","jana","peena","sona","uthna","bethna","chalna","dorna","likhna","parhna","sunna","bolna","dekhna","samajhna","sochna","chahna","dena","lena","mubarak","salgirah","khushi","gham","mohabbat","dosti","rishta","shadi","bacha","paisa","rupay","mehnga","sasta","qimat","dukan","cheez","saman","kapre",
+        "ab", "abu", "achha", "achi", "achhay", "ada", "adab", "adhura", "afsos", "agha", "aisa", "aisi",
+        "aisy", "aitraaz", "aja", "ajao", "aj", "akela", "akhbar", "akhri", "alag", "almari", "aman",
+        "ameer", "andar", "anda", "andaaza", "ankh", "ap", "apna", "apne", "apni", "aqal", "arman", "asaan",
+        "asal", "asli", "asman", "aaye", "aayi", "azaad", "bachay", "bache", "bachi", "bacho", "badal",
+        "badla", "bagh", "bagair", "bahar", "bahut", "baith", "baitho", "baja", "bajao", "bakwas", "bal",
+        "balkay", "band", "bandh", "bandho", "ban", "banao", "bar", "barish", "bas", "basera", "batao",
+        "bataiye", "bazaar", "be", "bech", "bechara", "behtar", "bekar", "bewaqoof", "bhen", "bhook",
+        "bimaar", "bis", "bisat", "bol", "bolo", "bori", "burai", "bus", "chala", "chalak", "chalo",
+        "chamak", "chand", "chanda", "chhota", "chhoti", "chhutti", "chup", "chupke", "dafa", "dagar",
+        "dair", "dak", "dakhil", "dala", "dalo", "dam", "damagh", "dar", "dard", "dare", "darna", "darwaza",
+        "das", "de", "dekh", "dekha", "dekho", "denge", "dhoka", "dil", "dimagh", "dua", "dudh", "dunia",
+        "dur", "duri", "ek", "elaaj", "email", "fajar", "fakhr", "faida", "fail", "family", "farak", "farz",
+        "fatah", "fikr", "fikar", "filhal", "film", "fizool", "foj", "foran", "frishtay", "gaddi", "gadi",
+        "galti", "garib", "gari", "ghuma", "ghumao", "ghusa", "gila", "ginti", "gir", "girna", "gool",
+        "gussa", "haan", "hafiz", "hafza", "hafte", "haji", "hak", "hal", "halat", "halka", "hall", "hamla",
+        "haq", "har", "haram", "hasna", "hath", "hathi", "hawa", "haye", "hazar", "hazra", "he", "hissa",
+        "hisab", "hogi", "honge", "hoshiyar", "hua", "hui", "hukm", "imtihan", "inkaar", "insaan", "insaf",
+        "intezar", "izzat", "ja", "jaag", "jaan", "jal", "jalna", "jama", "jamna", "janwar", "jao", "jhoot",
+        "jhooti", "jism", "jitna", "jitni", "jiya", "jiyo", "jodi", "joota", "jootay", "josh", "juda",
+        "jura", "jurat", "ka", "kabhi", "kach", "kaisay", "kalma", "kam", "kan", "kanp", "kapra", "kara",
+        "karobar", "karta", "karti", "kasam", "kasoor", "kat", "katna", "kay", "ke", "keh", "kehna",
+        "khabar", "khali", "khan", "khao", "khane", "khara", "khareed", "khat", "khatam", "khatra",
+        "khayal", "khil", "khiladi", "khilana", "khirki", "khoya", "khud", "khula", "khwab", "khwaha",
+        "kia", "kisi", "kitab", "kitne", "kitni", "kiya", "kiyon", "ko", "koi", "kon", "koon", "koshish",
+        "kuch", "kuchh", "kyu", "la", "laga", "lagao", "lagay", "laik", "laikin", "lakin", "lal", "lane",
+        "larka", "larki", "larnay", "lene", "log", "loo", "lout", "maan", "lo", "maang", "mablag", "madad",
+        "mag", "mahol", "maja", "majboor", "majha", "makaan", "makhlooq", "mal", "malik", "man", "mana",
+        "mangoo", "manna", "mar", "marna", "masla", "masroof", "mat", "matlab", "maut", "mazdoor",
+        "mazedar", "meherbani", "mein", "mehfooz", "mehmaan", "mian", "mil", "mila", "milna", "minnat",
+        "mirchi", "misal", "misaal", "mitna", "momin", "muft", "muh", "muhabbat", "mukammal", "mumkin",
+        "munasib", "muntazir", "murda", "musalman", "musibat", "mustaqil", "mutabiq", "naak", "naam",
+        "naayab", "nafa", "naha", "nahin", "nakam", "nakal", "namaz", "namkeen", "namumkin", "nanha",
+        "naqal", "naqsha", "naraz", "nas", "nasib", "nau", "nazar", "nazdeek", "neend", "neela", "nikal",
+        "nikla", "niklo", "nisf", "nishan", "nok", "nokar", "number", "nyaaz", "oon", "ooper", "oth", "pak",
+        "pakao", "pal", "palat", "papita", "par", "para", "parh", "parhai", "parho", "parna", "pas",
+        "pasand", "pasina", "pata", "pathar", "patla", "patli", "qabool", "qadam", "qadmon", "qaidi",
+        "qalam", "qanoon", "qareeb", "qasam", "qatal", "qeemat", "qeemti", "qism", "qissa", "qiyaam",
+        "qiyas", "raah", "rab", "rafiq", "raghib", "raho", "raja", "raj", "rakh", "rakha", "rakho", "rakna",
+        "rasta", "razai", "riha", "rihai", "rizq", "rok", "rona", "ruko", "ruppay", "sa", "saaf", "saans",
+        "saaqi", "sab", "sabab", "sabak", "sabha", "sach", "sachai", "sadqa", "safar", "sahi", "sahil",
+        "saktay", "saleeqa", "samajh", "sambhal", "sambhalo", "samna", "sanp", "sard", "sardiyan", "sardi",
+        "sath", "sawal", "saza", "se", "sehmat", "sekh", "sekhna", "shab", "shagird", "shak", "shakal",
+        "shamil", "shan", "sharam", "shart", "sher", "shehar", "shikwa", "shikayat", "shisha", "shor",
+        "shukr", "shuru", "sifarish", "sigrat", "sindh", "sirf", "sitam", "siwa", "socha", "soorat",
+        "sitaray", "subha", "suraj", "surat", "ta", "taaza", "tab", "tabiyat", "tafseel", "tahaqeeq", "tak",
+        "takleef", "talab", "tamanna", "tamashai", "taraf", "tarah", "tariqa", "tark", "tarteeb", "tawajjo",
+        "taza", "teekha", "teekhi", "tees", "thak", "thakan", "thali", "thek", "thori", "thora", "tifi",
+        "tijarat", "tik", "tikana", "til", "tilak", "tital", "timatar", "tin", "titar", "to", "tofaan",
+        "tujhe", "tujh", "tuk", "tukde", "tumhara", "tumhari", "uth", "utha", "utho", "utar", "utarna",
+        "vaada", "waada", "wafa", "wah", "wahin", "waisa", "waise", "wajan", "wakil", "wala", "wali",
+        "walay", "wapas", "warid", "wasi", "wasool", "watan", "wazir", "wazeh", "weham", "wohi", "ya",
+        "yaad", "yaar", "yahan", "yahi", "yakeen", "yani", "ye", "yehi", "yun", "zaban", "zada", "zameen",
+        "zamana", "zanjeer", "zati", "ziada", "zindagi", "zor",),
     Lang.URDU to listOf("امی","ابو","بہن","بیٹا","بیٹی","بابا","ماما","چچا","صبح","شام","رات","دن","ہفتہ","مہینہ","سال","وقت","دیر","جلدی","کھانا","پانی","چائے","روٹی","سالن","چاول","گوشت","سبزی","پھل","دودھ","اسکول","کالج","دفتر","بازار","شہر","گاؤں","محلہ","گلی","سڑک","موبائل","فون","پیغام","تصویر","ویڈیو","انٹرنیٹ","کمپیوٹر","برا","بڑا","چھوٹا","نیا","پرانا","گرم","ٹھنڈا","مشکل","آسان","خوش","اداس","تھکا","بیمار","آنا","جانا","پینا","سونا","اٹھنا","بیٹھنا","چلنا","دوڑنا","لکھنا","پڑھنا","سننا","بولنا","دیکھنا","سمجھنا","سوچنا","چاہنا","دینا","لینا","مبارک","سالگرہ","خوشی","غم","محبت","دوستی","رشتہ","شادی","بچہ","پیسہ","روپے","مہنگا","سستا","قیمت","دکان","چیز","سامان","کپڑے","کتاب","قلم","کاغذ")
 )
 
@@ -168,8 +306,29 @@ private val autocorrect = mapOf(
     "nhi" to "nahi", "kr" to "kar", "kro" to "karo",
     "bht" to "bohat", "boht" to "bohat", "acha" to "acha",
     "thek" to "theek", "thk" to "theek", "ap" to "aap",
+    "tomorow" to "tomorrow", "recive" to "receive", "addres" to "address",
+    "seperat" to "separate", "definatly" to "definitely", "occurd" to "occurred",
+    "governmnet" to "government", "enviornment" to "environment",
+    "accomodation" to "accommodation", "muje" to "mujhe", "mujhae" to "mujhe",
+    "nhe" to "nahi", "nhi" to "nahi", "thik" to "theek", "bhut" to "bohat",
     "mein" to "mein", "hai" to "hai", "hain" to "hain"
 ).filter { it.key != it.value }
+
+private val urduQuestionWords = setOf(
+    "kya", "kyun", "kyu", "kaise", "kaisay", "kahan", "kab", "kidhar",
+    "کیا", "کیوں", "کیسے", "کہاں", "کب"
+)
+
+private fun withEndingPunctuation(input: String): String {
+    val text = input.trim()
+    if (text.isEmpty()) return text
+    if (text.last() in ".?!,\u06D4\u061F") return text
+    val words = text.lowercase()
+        .split(Regex("[^a-z\\u0600-\\u06FF]+"))
+        .filter { it.isNotEmpty() }
+    val isQuestion = words.takeLast(3).any { it in urduQuestionWords }
+    return text + if (isQuestion) "?" else "."
+}
 
 private val romanMarkers = listOf(
     "hai", "hain", "kya", "aur", "mera", "tum", "aap", "nahi",
@@ -258,6 +417,10 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
     var listening by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+    var ttsSpeed by remember { mutableStateOf(prefs.getFloat("flutter.tts_speed", 1.0f)) }
+    var ttsVoiceName by remember {
+        mutableStateOf(prefs.getString("flutter.tts_voice", "") ?: "")
+    }
     var clips by remember { mutableStateOf<List<String>>(emptyList()) }
     var emojiQuery by remember { mutableStateOf("") }
     var swipeMode by remember { mutableStateOf(false) }
@@ -306,6 +469,56 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
         prefs.edit().putString("flutter.clips", all.joinToString("\u0001")).apply()
     }
 
+    fun withEngine(onReady: (TextToSpeech) -> Unit) {
+        val existing = tts
+        if (existing != null) {
+            onReady(existing)
+            return
+        }
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts = engine
+                onReady(engine)
+            } else {
+                Toast.makeText(context, "Awaz wala system nahi mila",
+                    Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun urduVoices(engine: TextToSpeech) =
+        engine.voices?.filter { it.locale.language.equals("ur", true) }
+            ?.sortedBy { it.name } ?: emptyList()
+
+    fun speakWith(engine: TextToSpeech, text: String, urdu: Boolean) {
+        val locale = if (urdu) Locale("ur", "PK") else Locale.US
+        val result = engine.setLanguage(locale)
+        if (result == TextToSpeech.LANG_MISSING_DATA ||
+            result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            Toast.makeText(context,
+                "Urdu awaz phone mein nahi hai — Settings se Urdu voice download karo",
+                Toast.LENGTH_LONG).show()
+            speaking = false
+            return
+        }
+        if (urdu) {
+            val chosen = urduVoices(engine).firstOrNull { it.name == ttsVoiceName }
+            if (chosen != null) {
+                try { engine.voice = chosen } catch (_: Exception) {}
+            }
+        }
+        engine.setSpeechRate(ttsSpeed)
+        engine.setOnUtteranceProgressListener(
+            object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { speaking = false }
+                @Deprecated("deprecated")
+                override fun onError(id: String?) { speaking = false }
+            })
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "read-aloud")
+    }
+
     fun readAloud() {
         if (speaking) {
             tts?.stop()
@@ -318,30 +531,52 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
                 Toast.LENGTH_SHORT).show()
             return
         }
-        val engine = tts ?: TextToSpeech(context) { status ->
-            if (status != TextToSpeech.SUCCESS) {
-                Toast.makeText(context, "Awaz wala system nahi mila",
-                    Toast.LENGTH_LONG).show()
+        val isRomanScript = lang == Lang.ROMAN && text.any { it.isLetter() } &&
+            text.none { it.code in 0x0600..0x06FF }
+        if (isRomanScript) {
+            val key = prefs.getString("flutter.gemini_key", "") ?: ""
+            speaking = true
+            scope.launch {
+                val result = AiClient.ask(key,
+                    "Is Roman Urdu text ko Urdu script mein likho, sirf Urdu script wala text do, koi explanation nahi:\n$text")
+                if (!speaking) return@launch
+                val urduText = result.getOrNull()?.trim()
+                    ?.takeIf { it.isNotEmpty() } ?: text
+                withEngine { engine ->
+                    if (speaking) speakWith(engine, urduText, true)
+                }
             }
-        }.also { tts = it }
-        val locale = if (lang == Lang.EN) Locale.US else Locale("ur", "PK")
-        val result = engine.setLanguage(locale)
-        if (result == TextToSpeech.LANG_MISSING_DATA ||
-            result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            Toast.makeText(context,
-                "Urdu awaz phone mein nahi hai — Settings se Urdu voice download karo",
-                Toast.LENGTH_LONG).show()
             return
         }
+        val urdu = lang != Lang.EN
         speaking = true
-        engine.setOnUtteranceProgressListener(
-            object : android.speech.tts.UtteranceProgressListener() {
-                override fun onStart(id: String?) {}
-                override fun onDone(id: String?) { speaking = false }
-                @Deprecated("deprecated")
-                override fun onError(id: String?) { speaking = false }
-            })
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "read-aloud")
+        withEngine { engine ->
+            if (speaking) speakWith(engine, text, urdu)
+        }
+    }
+
+    fun cycleSunoLongPress() {
+        val speeds = listOf(0.8f, 1.0f, 1.25f)
+        val idx = speeds.indexOfFirst { kotlin.math.abs(it - ttsSpeed) < 0.01f }
+        val next = speeds[(idx + 1) % speeds.size]
+        ttsSpeed = next
+        prefs.edit().putFloat("flutter.tts_speed", next).apply()
+        tts?.setSpeechRate(next)
+        Toast.makeText(context, "Suno speed: ${next}x", Toast.LENGTH_SHORT).show()
+        if (lang == Lang.EN) return
+        withEngine { engine ->
+            val voices = urduVoices(engine)
+            if (voices.size <= 1) {
+                Toast.makeText(context, "Sirf ek Urdu awaz hai", Toast.LENGTH_SHORT).show()
+            } else {
+                val cur = voices.indexOfFirst { it.name == ttsVoiceName }
+                val nextVoice = voices[(cur + 1) % voices.size]
+                ttsVoiceName = nextVoice.name
+                prefs.edit().putString("flutter.tts_voice", nextVoice.name).apply()
+                try { engine.voice = nextVoice } catch (_: Exception) {}
+                Toast.makeText(context, "Urdu awaz: ${nextVoice.name}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     fun startVoice() {
@@ -393,7 +628,7 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()?.trim().orEmpty()
                 if (text.isNotEmpty()) {
-                    bridge.commit(text + " ")
+                    bridge.commit(withEndingPunctuation(text) + " ")
                     currentWord = ""
                 }
                 recognizer.destroy()
@@ -467,6 +702,12 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
                 "and natural, keep the same language and script (Roman Urdu stays Roman " +
                 "Urdu, Urdu stays Urdu script, English stays English). Keep the meaning. " +
                 toneText + "Reply with ONLY the improved text, nothing else.\n\nText: $text"
+            "expand" -> "Is text ko tafseel se lamba karo, matlab wahi rakho, " +
+                "zaban wahi rakho jo text ki hai. Sirf naya text do:\n$text"
+            "shorten" -> "Is text ko chhota karo, matlab wahi rakho, zaban " +
+                "wahi rakho. Sirf naya text do:\n$text"
+            "summarize" -> "Is text ka khulasa 1-2 jumlon mein do, zaban wahi " +
+                "rakho. Sirf khulasa do:\n$text"
             else -> {
                 val target = when (targetLang) {
                     "roman" -> "Roman Urdu (English letters)"
@@ -483,6 +724,9 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
         aiTitle = when (kind) {
             "translate" -> "✨ AI Translate"
             "improve" -> "✍️ Improve"
+            "expand" -> "📝 Expand"
+            "shorten" -> "✂️ Shorten"
+            "summarize" -> "📌 Summarize"
             else -> "💬 Smart Replies"
         }
         aiResult = ""
@@ -756,11 +1000,16 @@ fun cycleLang(direction: Int) {
                     }
                     Chip("✨ AI") { runAi("translate") }
                     Chip("✍️ Improve") { runAi("improve") }
+                    Chip("📝 Expand") { runAi("expand") }
+                    Chip("✂️ Shorten") { runAi("shorten") }
+                    Chip("📌 Summarize") { runAi("summarize") }
                     Chip("💬 Reply") { runAi("replies") }
                     Chip(if (listening) "🔴 Sun raha" else "🎤 Mic") {
                         if (!listening) startVoice()
                     }
-                    Chip(if (speaking) "⏹️ Roko" else "🔊 Suno") { readAloud() }
+                    Chip(if (speaking) "⏹️ Roko" else "🔊 Suno",
+                        onClick = { readAloud() },
+                        onLongClick = { cycleSunoLongPress() })
                     Chip(if (swipeMode) "👆 Swipe ON" else "👆 Swipe") {
                         swipeMode = !swipeMode
                         if (swipeMode) Toast.makeText(context,
@@ -1195,13 +1444,16 @@ fun cycleLang(direction: Int) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Chip(label: String, onClick: () -> Unit) {
+private fun Chip(label: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    val base = Modifier
+        .clip(RoundedCornerShape(50))
+        .background(Brush.horizontalGradient(listOf(Emerald, Color(0xFF12A37C))))
     Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Brush.horizontalGradient(listOf(Emerald, Color(0xFF12A37C))))
-            .clickable { onClick() }
+        modifier = (if (onLongClick != null)
+            base.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        else base.clickable { onClick() })
             .padding(horizontal = 9.dp, vertical = 5.dp)
     ) {
         Text(label, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
