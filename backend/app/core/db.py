@@ -3,6 +3,9 @@ import os
 from datetime import date
 
 import psycopg
+from dotenv import load_dotenv
+
+load_dotenv()
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
