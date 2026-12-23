@@ -52,8 +52,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool urduToEnglish = true;
   bool englishToUrdu = true;
   bool autoDetect = true;
-  final TextEditingController _keyController = TextEditingController();
-  bool keySaved = false;
   int aiCount = 0;
 
   @override
@@ -85,15 +83,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       urduToEnglish = prefs.getBool('urdu_to_english') ?? true;
       englishToUrdu = prefs.getBool('english_to_urdu') ?? true;
       autoDetect = prefs.getBool('auto_detect') ?? true;
-      final savedKey = prefs.getString('gemini_key') ?? '';
       final today = DateTime.now();
       final todayStr =
           '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
       aiCount = (prefs.getString('ai_date') == todayStr)
           ? (prefs.getInt('ai_count') ?? 0)
           : 0;
-      _keyController.text = savedKey;
-      keySaved = savedKey.isNotEmpty;
     });
     _checkStatus();
   }
@@ -139,7 +134,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(height: 16),
           _settingsCard(),
           const SizedBox(height: 16),
-          _apiKeyCard(),
           _freePlanCard(),
           const SizedBox(height: 16),
           _privacyCard(),
@@ -375,42 +369,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           setState(() => vibration = v);
           _save('vibration', v);
         }),
-      ],
-    );
-  }
-
-  Widget _apiKeyCard() {
-    return _card(
-      title: 'AI API Key (Free)',
-      children: [
-        const Text(
-          'Google AI Studio se free key bana kar yahan paste karo. '
-          'Key sirf is phone mein rehti hai, kahin bheji nahi jati.',
-          style: TextStyle(color: ink, height: 1.5),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _keyController,
-          obscureText: true,
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            hintText: 'AIza...',
-            labelText: 'Gemini API key',
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () async {
-              await _save('gemini_key', _keyController.text.trim());
-              setState(() => keySaved = _keyController.text.trim().isNotEmpty);
-            },
-            child: Text(
-              keySaved ? 'Key save hai ✓ Dobara save karo' : 'Key save karo',
-            ),
-          ),
-        ),
       ],
     );
   }

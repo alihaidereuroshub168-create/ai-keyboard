@@ -8,10 +8,8 @@ import java.net.URL
 
 object AiClient {
 
-    // TODO: apne PC ka IP yahan likho (ipconfig se milega).
-    // Phone aur PC ek hi Wi-Fi par honay chahiye.
-    // Deploy ke baad ye Railway wala https address ho jayega.
-    private const val BACKEND_URL = "http://127.0.0.1:8000/ai/ask"
+    // Live backend on Railway (HTTPS).
+    private const val BACKEND_URL = "https://ai-keyboard-production-7fe6ebac.up.railway.app/ai/ask"
     private const val APP_TOKEN = "test123"
 
     // apiKey ab use nahi hoti — key server par hai.
@@ -62,7 +60,7 @@ object AiClient {
                 }
             } catch (e: java.io.IOException) {
                 Result.failure(
-                    Exception("Backend se rabta nahi hua — PC par server chal raha hai?")
+                    Exception("Backend se rabta nahi hua — internet check karo")
                 )
             } catch (e: Exception) {
                 Result.failure(Exception(e.message ?: "AI se jawab nahi aya"))
