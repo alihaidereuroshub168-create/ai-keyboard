@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +46,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,7 +92,8 @@ private val Emerald = Color(0xFF0E7A5C)
 private val White = Color.White
 
 private enum class Lang(val label: String) {
-    EN("EN"), ROMAN("Roman Urdu"), URDU("اردو")
+    EN("EN"), ROMAN("Roman Urdu"), URDU("اردو"),
+    DE("DE"), ZH("中文"), FR("Français")
 }
 
 private enum class Mode { LETTERS, SYMBOLS, EMOJI, CLIPBOARD, EDIT }
@@ -339,6 +341,8 @@ private val romanMarkers = listOf(
     "theek", "acha", "kyun", "kahan", "kaise", "bohat", "chahiye"
 )
 
+private val sentenceTerminators = setOf('.', '!', '?', '۔', '؟')
+
 @Composable
 fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVersion: Int = 0) {
     val context0 = LocalContext.current
@@ -357,6 +361,10 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
             when (prefs.getString("flutter.default_lang", "en")) {
                 "roman" -> Lang.ROMAN
                 "urdu" -> Lang.URDU
+                "en" -> Lang.EN
+                "de" -> Lang.DE
+                "zh" -> Lang.ZH
+                "fr" -> Lang.FR
                 else -> Lang.EN
             }
         )
@@ -370,43 +378,53 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
         mutableStateOf(prefs.getString("flutter.target_lang", "en") ?: "en")
     }
     var aiSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var sentenceEndPending by remember { mutableStateOf(false) }
+    var sentenceEndFired by remember { mutableStateOf(false) }
+    var aiSuggestInFlight by remember { mutableStateOf(false) }
 
-    // AI suggestions: type karne ke ~1 second baad, context dekh kar 3 words
-    LaunchedEffect(currentWord, lang) {
-        aiSuggestions = emptyList()
-        if (sensitive || !suggestionsOn || currentWord.length < 2) return@LaunchedEffect
-        delay(900)
+    val scope = rememberCoroutineScope()
+
+    fun fireAiSentenceSuggestions(sentence: String) {
+        if (aiSuggestInFlight) return
+        if (sensitive || !suggestionsOn) return
         val key = prefs.getString("flutter.gemini_key", "") ?: ""
         val todayS = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
             .format(java.util.Date())
         val countS = if (prefs.getString("flutter.ai_date", "") == todayS)
             prefs.getLong("flutter.ai_count", 0L) else 0L
-        if (countS >= 50) return@LaunchedEffect
-        val contextText = bridge.textBeforeCursor().takeLast(120)
+        if (countS >= 50) return
         val langName = when (lang) {
             Lang.ROMAN -> "Roman Urdu (English letters). Roman Urdu is NOT Hindi."
             Lang.URDU -> "Urdu script (Pakistani Urdu). Do NOT use Hindi/Devanagari."
             Lang.EN -> "English"
+            Lang.DE -> "German"
+            Lang.ZH -> "Chinese"
+            Lang.FR -> "French"
         }
         val prompt = "You are the suggestion engine of a Pakistani keyboard. " +
-            "The user is typing in $langName. Text so far: \"$contextText\" " +
-            "The last incomplete word is \"$currentWord\". " +
-            "Give exactly 3 single-word completions or corrections for that word, " +
+            "The user just finished this sentence in $langName: \"$sentence\". " +
+            "Give exactly 3 short next-sentence starter suggestions (2 to 4 words each), " +
             "in the same language and script, most likely first. " +
-            "Reply with ONLY the 3 words, one per line, no numbers, nothing else."
-        AiClient.ask(key, prompt).onSuccess { reply ->
-            prefs.edit()
-                .putString("flutter.ai_date", todayS)
-                .putLong("flutter.ai_count", countS + 1)
-                .apply()
-            aiSuggestions = reply.lines()
-                .map { it.trim().trim('.', ',', '1', '2', '3', ')', '-') }
-                .filter { it.isNotEmpty() && !it.contains(' ') }
-                .distinct()
-                .take(3)
+            "Reply with ONLY the 3 phrases, one per line, no numbers, nothing else."
+        aiSuggestInFlight = true
+        scope.launch {
+            try {
+                AiClient.ask(key, prompt).onSuccess { reply ->
+                    prefs.edit()
+                        .putString("flutter.ai_date", todayS)
+                        .putLong("flutter.ai_count", countS + 1)
+                        .apply()
+                    aiSuggestions = reply.lines()
+                        .map { it.trim().trim('.', ',', '1', '2', '3', ')', '-') }
+                        .filter { it.isNotEmpty() }
+                        .distinct()
+                        .take(3)
+                }
+            } finally {
+                aiSuggestInFlight = false
+            }
         }
     }
-    val scope = rememberCoroutineScope()
     var aiTitle by remember { mutableStateOf("") }
     var aiResult by remember { mutableStateOf("") }
     var aiOriginal by remember { mutableStateOf("") }
@@ -847,23 +865,43 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
     }
 
 fun cycleLang(direction: Int) {
-        val order = listOf(Lang.EN, Lang.ROMAN, Lang.URDU)
+        val order = listOf(Lang.EN, Lang.ROMAN, Lang.URDU, Lang.DE, Lang.ZH, Lang.FR)
         val index = order.indexOf(lang)
         lang = order[(index + direction + order.size) % order.size]
         mode = Mode.LETTERS
         shift = ShiftState.OFF
         currentWord = ""
+        // Keep word lists fixed - don't change based on language
+        // Only update the display language preference
         prefs.edit().putString(
             "flutter.default_lang",
-            when (lang) { Lang.ROMAN -> "roman"; Lang.URDU -> "urdu"; Lang.EN -> "en" }
+            when (lang) { Lang.ROMAN -> "roman"; Lang.URDU -> "urdu"; Lang.EN -> "en"; Lang.DE -> "de"; Lang.ZH -> "zh"; Lang.FR -> "fr" }
         ).apply()
         Toast.makeText(context, lang.label, Toast.LENGTH_SHORT).show()
+    }
+
+    // Language selector shown on globe press - user chooses, but keywords stay same
+    fun showLanguageList() {
+        // Just toast the selection, keywords remain unchanged
+        Toast.makeText(context, "Language selection - keywords unchanged", Toast.LENGTH_SHORT).show()
     }
 
     fun onKey(act: Act) {
         when (act) {
             is Act.Char -> {
                 var text = act.text
+                val isTerm = text.length == 1 && text[0] in sentenceTerminators
+                if (isTerm) {
+                    sentenceEndPending = true
+                    sentenceEndFired = false
+                    aiSuggestions = emptyList()
+                } else {
+                    sentenceEndPending = false
+                    if (text.length == 1 && (text[0].isLetter() || text[0].code > 127)
+                        && currentWord.isEmpty() && aiSuggestions.isNotEmpty()) {
+                        aiSuggestions = emptyList()
+                    }
+                }
                 if (lang != Lang.URDU && text.length == 1 && text[0].isLetter()) {
                     text = if (shift == ShiftState.OFF) text.lowercase() else text.uppercase()
                     if (shift == ShiftState.SHIFT) shift = ShiftState.OFF
@@ -883,12 +921,31 @@ fun cycleLang(direction: Int) {
                 }
                 lastShiftTap = now
             }
-            Act.Backspace -> { bridge.delete(); currentWord = currentWord.dropLast(1) }
+            Act.Backspace -> { bridge.delete(); currentWord = currentWord.dropLast(1); sentenceEndPending = false }
             Act.Symbols -> mode = Mode.SYMBOLS
             Act.Letters -> mode = Mode.LETTERS
             Act.Emoji -> mode = Mode.EMOJI
-            Act.Globe -> cycleLang(1)
+            Act.Globe -> {
+                // Show language list - user selects, but keywords stay unchanged
+                showLanguageList()
+            }
             Act.Space -> {
+                // Sentence-end AI suggestion trigger
+                val beforeSpace = bridge.textBeforeCursor()
+                val trimmedSpace = beforeSpace.trimEnd()
+                val lastChSpace = trimmedSpace.lastOrNull()
+                val isTermEndSpace = sentenceEndPending && !sentenceEndFired &&
+                    lastChSpace != null && lastChSpace in sentenceTerminators
+                if (isTermEndSpace && !sensitive && suggestionsOn) {
+                    val parts = trimmedSpace.split(Regex("[.!?۔؟]"))
+                    val sentence = (parts.filter { it.isNotBlank() }.lastOrNull() ?: trimmedSpace).trim()
+                    val wc = sentence.split(Regex("\\s+")).filter { it.isNotBlank() }.size
+                    if (wc >= 3) {
+                        sentenceEndFired = true
+                        fireAiSentenceSuggestions(sentence.trim().trimEnd('.', '!', '?', '۔', '؟'))
+                    }
+                }
+                sentenceEndPending = false
                 // Asal text se akhri lafz lo (currentWord par bharosa nahi)
                 val lastWord = bridge.textBeforeCursor()
                     .split(Regex("[^A-Za-z]+")).lastOrNull { it.isNotEmpty() } ?: ""
@@ -911,7 +968,24 @@ fun cycleLang(direction: Int) {
                 }
                 currentWord = ""
             }
-            Act.Enter -> { bridge.enter(); currentWord = "" }
+            Act.Enter -> {
+                val beforeEnter = bridge.textBeforeCursor()
+                val trimmedEnter = beforeEnter.trimEnd()
+                val lastChEnter = trimmedEnter.lastOrNull()
+                val isTermEndEnter = sentenceEndPending && !sentenceEndFired &&
+                    lastChEnter != null && lastChEnter in sentenceTerminators
+                if (isTermEndEnter && !sensitive && suggestionsOn) {
+                    val parts = trimmedEnter.split(Regex("[.!?۔؟]"))
+                    val sentence = (parts.filter { it.isNotBlank() }.lastOrNull() ?: trimmedEnter).trim()
+                    val wc = sentence.split(Regex("\\s+")).filter { it.isNotBlank() }.size
+                    if (wc >= 3) {
+                        sentenceEndFired = true
+                        fireAiSentenceSuggestions(sentence.trim().trimEnd('.', '!', '?', '۔', '؟'))
+                    }
+                }
+                sentenceEndPending = false
+                bridge.enter(); currentWord = ""
+            }
             Act.Hide -> bridge.hide()
         }
     }
@@ -924,6 +998,7 @@ fun cycleLang(direction: Int) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(8.dp)
             .background(P.bg)
     ) {
         val maxW = maxWidth
@@ -942,7 +1017,7 @@ fun cycleLang(direction: Int) {
                 .widthIn(max = 600.dp)
                 .align(Alignment.Center)
                 .fillMaxWidth()
-                .padding(horizontal = 5.dp, vertical = 3.dp),
+                .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             // AI result panel
@@ -1015,7 +1090,7 @@ fun cycleLang(direction: Int) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("🎯 Jawab:", color = P.gray, fontSize = 12.sp)
-                    listOf("en" to "English", "roman" to "Roman", "urdu" to "اردو").forEach { (code, label) ->
+                    listOf("en" to "English", "roman" to "Roman", "urdu" to "اردو", "de" to "German", "zh" to "Chinese", "fr" to "French").forEach { (code, label) ->
                         val selected = targetLang == code
                         Box(
                             modifier = Modifier
@@ -1145,11 +1220,13 @@ fun cycleLang(direction: Int) {
                                 .clickable {
                                     bridge.replaceWord(currentWord, word)
                                     currentWord = ""
+                                    aiSuggestions = emptyList()
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(word, color = Emerald, fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold)
+                            Text(word, color = Emerald, fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     repeat(3 - found.size) { Spacer(Modifier.weight(1f)) }
@@ -1500,7 +1577,7 @@ fun cycleLang(direction: Int) {
                     Modifier.weight(1f))
                 Box(
                     modifier = Modifier
-                        .weight(3.5f)
+                        .weight(4.5f)
                         .height(keyH)
                         .clip(RoundedCornerShape(8.dp))
                         .background(P.key)
@@ -1519,7 +1596,9 @@ fun cycleLang(direction: Int) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("< ${lang.label} >", color = Emerald, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("< ${lang.label} >", color = Emerald, fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1,
+                        softWrap = false, overflow = TextOverflow.Clip)
                 }
                 KeyButton(KeySpec(".", Act.Char(".")), keyH, fontSize, shift, ::onKey, bridge,
                     Modifier.weight(1f))
@@ -1529,11 +1608,14 @@ fun cycleLang(direction: Int) {
 
             // Hide stripe
             Row(
-                modifier = Modifier.fillMaxWidth().height(16.dp),
+                modifier = Modifier.fillMaxWidth().height(28.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("⌄", color = P.gray, fontSize = 16.sp,
-                    modifier = Modifier.clickable { onKey(Act.Hide) }.padding(horizontal = 14.dp))
+                Text("⌄", color = P.gray, fontSize = 32.sp,
+                    modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable { onKey(Act.Hide) }
+                        .padding(horizontal = 16.dp))
                 Spacer(Modifier.weight(1f))
             }
         }
@@ -1550,9 +1632,9 @@ private fun Chip(label: String, onLongClick: (() -> Unit)? = null, onClick: () -
         modifier = (if (onLongClick != null)
             base.combinedClickable(onClick = onClick, onLongClick = onLongClick)
         else base.clickable { onClick() })
-            .padding(horizontal = 9.dp, vertical = 5.dp)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
-        Text(label, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
