@@ -1,6 +1,12 @@
 # Local secrets
 backend/.env
 
+# Agent skills and local QA screenshots
+.agents/
+.claude/
+skills-lock.json
+qa_polish/
+
 # Miscellaneous
 *.class
 *.log

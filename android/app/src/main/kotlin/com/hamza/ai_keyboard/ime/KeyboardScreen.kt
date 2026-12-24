@@ -17,6 +17,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -72,19 +73,43 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+// Design tokens: one spacing scale, two radii, one accent (emerald).
+private object Kb {
+    val Gap = 4.dp
+    val PadH = 6.dp
+    val PadV = 4.dp
+    val RadiusKey = 10.dp
+    val RadiusPanel = 16.dp
+    val RadiusTile = 12.dp
+}
+
 private data class Palette(
-    val bg: Color, val key: Color, val text: Color, val gray: Color
+    val bg: Color, val key: Color, val text: Color, val gray: Color,
+    val keyHi: Color, val keyLo: Color, val edge: Color, val shadow: Color
 )
 
-private val DarkPalette = Palette(Color(0xFF17181A), Color(0xFF2E2F33), Color.White, Color(0xFFB8BCC4))
-private val EmeraldPalette = Palette(Color(0xFFF4F1E6), Color.White, Color(0xFF1D3529), Color(0xFF5A6B60))
-private val NeonPalette = Palette(Color(0xFF160B2E), Color(0xFF2A1454), Color(0xFFF0E6FF), Color(0xFFB9A8D9))
+private val DarkPalette = Palette(
+    bg = Color(0xFF17181A), key = Color(0xFF2E2F33), text = Color.White, gray = Color(0xFFB8BCC4),
+    keyHi = Color(0xFF3B3D43), keyLo = Color(0xFF28292D),
+    edge = Color(0x1FFFFFFF), shadow = Color(0x99000000)
+)
+private val EmeraldPalette = Palette(
+    bg = Color(0xFFF4F1E6), key = Color.White, text = Color(0xFF1D3529), gray = Color(0xFF5A6B60),
+    keyHi = Color(0xFFFFFFFF), keyLo = Color(0xFFEDE9DC),
+    edge = Color(0x14000000), shadow = Color(0x337A6A45)
+)
+private val NeonPalette = Palette(
+    bg = Color(0xFF160B2E), key = Color(0xFF2A1454), text = Color(0xFFF0E6FF), gray = Color(0xFFB9A8D9),
+    keyHi = Color(0xFF37196C), keyLo = Color(0xFF221043),
+    edge = Color(0x33C9A8FF), shadow = Color(0x99000000)
+)
 
 private var P: Palette = DarkPalette
 private var VibrationOn: Boolean = true
 
-private val EnterBlue = Color(0xFF2F7BFF)
 private val Emerald = Color(0xFF0E7A5C)
+private val EmeraldLo = Color(0xFF0A6349)
+private val EmeraldHi = Color(0xFF12A37C)
 private val White = Color.White
 
 private enum class Lang(val label: String) {
@@ -846,20 +871,24 @@ fun cycleLang(direction: Int) {
                 .widthIn(max = 600.dp)
                 .align(Alignment.Center)
                 .fillMaxWidth()
-                .padding(horizontal = 5.dp, vertical = 3.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = Kb.PadH, vertical = Kb.PadV),
+            verticalArrangement = Arrangement.spacedBy(Kb.Gap)
         ) {
             // AI result panel
             if (aiTitle.isNotEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(P.key)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                        .shadow(3.dp, RoundedCornerShape(Kb.RadiusPanel),
+                            ambientColor = P.shadow, spotColor = P.shadow)
+                        .clip(RoundedCornerShape(Kb.RadiusPanel))
+                        .background(Brush.verticalGradient(listOf(P.keyHi, P.keyLo)))
+                        .border(1.dp, Emerald.copy(alpha = 0.35f),
+                            RoundedCornerShape(Kb.RadiusPanel))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(aiTitle, color = Emerald, fontSize = 14.sp,
+                        Text(aiTitle, color = Emerald, fontSize = 15.sp,
                             fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
                         Text("✕", color = P.gray, fontSize = 16.sp,
@@ -879,8 +908,9 @@ fun cycleLang(direction: Int) {
                         options.forEach { option ->
                             Box(
                                 modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(Kb.RadiusTile))
                                     .background(P.bg)
+                                    .border(1.dp, P.edge, RoundedCornerShape(Kb.RadiusTile))
                                     .clickable {
                                         bridge.replaceBeforeCursor(aiOriginal, option)
                                         lastInserted = option
@@ -888,7 +918,7 @@ fun cycleLang(direction: Int) {
                                         aiTitle = ""
                                         currentWord = ""
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Text(option, color = P.text, fontSize = 14.sp)
                             }
@@ -898,7 +928,7 @@ fun cycleLang(direction: Int) {
                         Text(aiResult, color = P.text, fontSize = 14.sp, maxLines = 3)
                         if (aiResult.isNotEmpty() && !aiResult.startsWith("⚠️")) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Chip("Insert") {
+                                Chip("Insert", primary = true) {
                                     bridge.replaceBeforeCursor(aiOriginal, aiResult)
                                     lastInserted = aiResult
                                     lastOriginal = aiOriginal
@@ -974,18 +1004,26 @@ fun cycleLang(direction: Int) {
                 modifier = Modifier.fillMaxWidth().height(36.dp)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (mode == Mode.CLIPBOARD) Emerald else P.key)
+                        .clip(RoundedCornerShape(Kb.RadiusKey))
+                        .background(
+                            if (mode == Mode.CLIPBOARD) Brush.verticalGradient(listOf(EmeraldHi, Emerald))
+                            else Brush.verticalGradient(listOf(P.keyHi, P.keyLo))
+                        )
+                        .border(
+                            1.dp,
+                            if (mode == Mode.CLIPBOARD) EmeraldLo.copy(alpha = 0.5f) else P.edge,
+                            RoundedCornerShape(Kb.RadiusKey)
+                        )
                         .clickable {
                             loadClips()
                             mode = if (mode == Mode.CLIPBOARD) Mode.LETTERS
                                 else Mode.CLIPBOARD
                         }
-                        .padding(horizontal = 9.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text("📋", fontSize = 14.sp)
                 }
@@ -998,7 +1036,7 @@ fun cycleLang(direction: Int) {
                             currentWord = ""
                         }
                     }
-                    Chip("✨ AI") { runAi("translate") }
+                    Chip("✨ AI", primary = true) { runAi("translate") }
                     Chip("✍️ Improve") { runAi("improve") }
                     Chip("📝 Expand") { runAi("expand") }
                     Chip("✂️ Shorten") { runAi("shorten") }
@@ -1045,7 +1083,10 @@ fun cycleLang(direction: Int) {
                     found.forEach { word ->
                         Box(
                             modifier = Modifier.weight(1f).height(30.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(Kb.RadiusKey))
+                                .background(P.key.copy(alpha = 0.55f))
+                                .border(1.dp, Emerald.copy(alpha = 0.18f),
+                                    RoundedCornerShape(Kb.RadiusKey))
                                 .clickable {
                                     bridge.replaceWord(currentWord, word)
                                     currentWord = ""
@@ -1273,8 +1314,9 @@ fun cycleLang(direction: Int) {
                         clips.forEach { clip ->
                             Row(
                                 modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(P.key)
+                                    .clip(RoundedCornerShape(Kb.RadiusTile))
+                                    .background(Brush.verticalGradient(listOf(P.keyHi, P.keyLo)))
+                                    .border(1.dp, P.edge, RoundedCornerShape(Kb.RadiusTile))
                                     .clickable {
                                         bridge.commit(clip)
                                         mode = Mode.LETTERS
@@ -1304,9 +1346,10 @@ fun cycleLang(direction: Int) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(P.key)
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                .clip(RoundedCornerShape(Kb.RadiusTile))
+                                .background(Brush.verticalGradient(listOf(P.keyHi, P.keyLo)))
+                                .border(1.dp, P.edge, RoundedCornerShape(Kb.RadiusTile))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("ABC", color = Emerald, fontSize = 13.sp,
@@ -1341,8 +1384,9 @@ fun cycleLang(direction: Int) {
                                 items(filtered) { e ->
                                     Box(
                                         modifier = Modifier.height(keyH)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(P.key)
+                                            .clip(RoundedCornerShape(Kb.RadiusKey))
+                                            .background(Brush.verticalGradient(listOf(P.keyHi, P.keyLo)))
+                                            .border(1.dp, P.edge, RoundedCornerShape(Kb.RadiusKey))
                                             .clickable { bridge.commit(e) },
                                         contentAlignment = Alignment.Center
                                     ) { Text(e, fontSize = 20.sp) }
@@ -1358,19 +1402,19 @@ fun cycleLang(direction: Int) {
                                 row.forEach { c ->
                                     Box(
                                         modifier = Modifier.weight(1f).height(32.dp)
-                                            .clip(RoundedCornerShape(6.dp))
+                                            .clip(RoundedCornerShape(8.dp))
                                             .background(P.key)
                                             .clickable { emojiQuery += c },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(c.toString(), color = P.text,
-                                            fontSize = 14.sp)
+                                            fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                     }
                                 }
                                 if (row.startsWith("z")) {
                                     Box(
                                         modifier = Modifier.weight(1.5f).height(32.dp)
-                                            .clip(RoundedCornerShape(6.dp))
+                                            .clip(RoundedCornerShape(8.dp))
                                             .background(P.key)
                                             .clickable {
                                                 if (emojiQuery.isNotEmpty())
@@ -1406,8 +1450,11 @@ fun cycleLang(direction: Int) {
                     modifier = Modifier
                         .weight(3.5f)
                         .height(keyH)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(P.key)
+                        .shadow(2.dp, RoundedCornerShape(Kb.RadiusKey),
+                            ambientColor = P.shadow, spotColor = P.shadow)
+                        .clip(RoundedCornerShape(Kb.RadiusKey))
+                        .background(Brush.verticalGradient(listOf(P.keyHi, P.keyLo)))
+                        .border(1.dp, P.edge, RoundedCornerShape(Kb.RadiusKey))
                         .pointerInput(settingsVersion) {
                             detectTapGestures(
                                 onPress = { offset ->
@@ -1423,12 +1470,12 @@ fun cycleLang(direction: Int) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("< ${lang.label} >", color = Emerald, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("< ${lang.label} >", color = Emerald, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
                 KeyButton(KeySpec(".", Act.Char(".")), keyH, fontSize, shift, ::onKey, bridge,
                     Modifier.weight(1f))
                 KeyButton(KeySpec("⏎", Act.Enter, 2f), keyH, fontSize, shift, ::onKey, bridge,
-                    Modifier.weight(2f), bg = EnterBlue)
+                    Modifier.weight(2f), bg = Emerald)
             }
 
             // Hide stripe
@@ -1446,17 +1493,34 @@ fun cycleLang(direction: Int) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Chip(label: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun Chip(
+    label: String, onLongClick: (() -> Unit)? = null,
+    primary: Boolean = false, onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(50)
     val base = Modifier
-        .clip(RoundedCornerShape(50))
-        .background(Brush.horizontalGradient(listOf(Emerald, Color(0xFF12A37C))))
+        .then(
+            if (primary) Modifier.shadow(2.dp, shape,
+                ambientColor = P.shadow, spotColor = P.shadow) else Modifier
+        )
+        .clip(shape)
+        .background(
+            if (primary) Brush.verticalGradient(listOf(EmeraldHi, Emerald))
+            else Brush.verticalGradient(listOf(P.keyHi, P.keyLo))
+        )
+        .border(1.dp, if (primary) EmeraldLo.copy(alpha = 0.5f) else P.edge, shape)
     Box(
         modifier = (if (onLongClick != null)
             base.combinedClickable(onClick = onClick, onLongClick = onLongClick)
         else base.clickable { onClick() })
-            .padding(horizontal = 9.dp, vertical = 5.dp)
+            .padding(horizontal = 11.dp, vertical = 6.dp)
     ) {
-        Text(label, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(
+            label,
+            color = if (primary) White else P.text,
+            fontSize = 12.sp,
+            fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium
+        )
     }
 }
 
@@ -1552,12 +1616,14 @@ private fun KeyButton(
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     var repeatJob by remember { mutableStateOf<Job?>(null) }
+    var pressed by remember { mutableStateOf(false) }
     val kbVersion = KeyHandlers.version
 
     val clickModifier = if (spec.act == Act.Backspace) {
         Modifier.pointerInput(spec.act, kbVersion) {
             detectTapGestures(
                 onPress = {
+                    pressed = true
                     val start = System.currentTimeMillis()
                     repeatJob?.cancel()
                     repeatJob = scope.launch {
@@ -1568,6 +1634,7 @@ private fun KeyButton(
                         }
                     }
                     tryAwaitRelease()
+                    pressed = false
                     repeatJob?.cancel()
                     if (System.currentTimeMillis() - start < 400) {
                         KeyHandlers.onKey(Act.Backspace)
@@ -1580,24 +1647,41 @@ private fun KeyButton(
         Modifier.pointerInput(spec.act, kbVersion) {
             detectTapGestures(
                 onPress = {
+                    pressed = true
                     if (VibrationOn) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     KeyHandlers.onKey(spec.act)
                     tryAwaitRelease()
+                    pressed = false
                 }
             )
         }
     }
 
+    val accent = bg == Emerald
+    val shape = RoundedCornerShape(Kb.RadiusKey)
+    val top = if (accent) EmeraldHi else P.keyHi
+    val bottom = if (accent) Emerald else P.keyLo
+
     Box(
         modifier = modifier
             .height(height)
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
+            .shadow(
+                elevation = if (pressed) 1.dp else 2.dp,
+                shape = shape,
+                ambientColor = P.shadow,
+                spotColor = P.shadow
+            )
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .border(1.dp, if (accent) EmeraldLo.copy(alpha = 0.5f) else P.edge, shape)
             .then(clickModifier),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            spec.label, color = if (bg == EnterBlue || bg == Emerald) White else P.text, fontSize = fontSize,
+            spec.label,
+            color = if (accent) White else if (pressed) P.gray else P.text,
+            fontSize = fontSize,
+            fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Medium,
             textAlign = TextAlign.Center, maxLines = 1
         )
     }
