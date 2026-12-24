@@ -30,12 +30,20 @@ class KeyboardInputBridge(private val service: AiKeyboardService) {
     fun enter() {
         val ic = service.currentInputConnection ?: return
         val info = service.currentInputEditorInfo
-        val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        val opts = info?.imeOptions ?: 0
+        val action = opts and EditorInfo.IME_MASK_ACTION
         val multiline = ((info?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
-        if (multiline || action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED) {
-            ic.commitText("\n", 1)
-        } else {
-            ic.performEditorAction(action)
+        val noEnterAction = (opts and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        val hasAction = !noEnterAction &&
+            action != EditorInfo.IME_ACTION_NONE &&
+            action != EditorInfo.IME_ACTION_UNSPECIFIED
+        when {
+            // App asked for send / search / go / done: do that action.
+            hasAction -> ic.performEditorAction(action)
+            // Multiline field with no action: next line.
+            multiline -> ic.commitText("\n", 1)
+            // Single line field with no action: finish like Done.
+            else -> ic.performEditorAction(EditorInfo.IME_ACTION_DONE)
         }
     }
 

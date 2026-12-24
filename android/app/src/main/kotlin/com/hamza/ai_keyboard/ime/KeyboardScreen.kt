@@ -15,6 +15,13 @@ import android.util.Log
 import java.util.Locale
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.core.content.ContextCompat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material3.HorizontalDivider
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -79,11 +86,11 @@ import kotlinx.coroutines.launch
 
 // Design tokens: one spacing scale, two radii, one accent (emerald).
 private object Kb {
-    val Gap = 4.dp
+    val Gap = 5.dp
     val PadH = 8.dp
-    val PadV = 4.dp
-    val RadiusKey = 10.dp
-    val RadiusPanel = 16.dp
+    val PadV = 8.dp
+    val RadiusKey = 12.dp
+    val RadiusPanel = 18.dp
     val RadiusTile = 12.dp
 }
 
@@ -116,10 +123,236 @@ private val EmeraldLo = Color(0xFF0A6349)
 private val EmeraldHi = Color(0xFF12A37C)
 private val White = Color.White
 
-private enum class Lang(val label: String) {
-    EN("EN"), ROMAN("Roman Urdu"), URDU("اردو"),
-    DE("DE"), ZH("中文"), FR("Français")
+private enum class Lang(val label: String, val latin: Boolean) {
+    EN("English", true),
+    ROMAN("Roman Urdu", true),
+    URDU("اردو", false),
+    AR("العربية", false),
+    HI("हिन्दी", false),
+    PS("پښتو", false),
+    PA("پنجابی", false),
+    DE("Deutsch", true),
+    ZH("中文", true),
+    FR("Français", true),
+    ES("Español", true)
 }
+
+// Toolbar and AI panel words in the selected keyboard language.
+private data class LStrings(
+    val translate: String, val improve: String, val expand: String,
+    val shorten: String, val summarize: String, val reply: String,
+    val mic: String, val listening: String, val suno: String, val stop: String,
+    val swipe: String, val swipeOn: String, val edit: String, val restore: String,
+    val insert: String, val close: String, val thinking: String,
+    val tapReply: String, val jawab: String, val tone: String,
+    val friendly: String, val professional: String, val formal: String
+)
+
+private val EnStrings = LStrings(
+    translate = "✨ AI", improve = "✍️ Improve", expand = "📝 Expand",
+    shorten = "✂️ Shorten", summarize = "📌 Summarize", reply = "💬 Reply",
+    mic = "🎤 Mic", listening = "🔴 Listening", suno = "🔊 Suno",
+    stop = "⏹️ Stop", swipe = "👆 Swipe", swipeOn = "👆 Swipe ON",
+    edit = "✏️ Edit", restore = "↩ Restore", insert = "Insert", close = "Close",
+    thinking = "AI is thinking…", tapReply = "Tap the reply you like:",
+    jawab = "🎯 Reply:", tone = "🎭 Tone:",
+    friendly = "Friendly", professional = "Professional", formal = "Formal"
+)
+
+private val L10n: Map<Lang, LStrings> = mapOf(
+    Lang.EN to EnStrings,
+    Lang.ROMAN to EnStrings.copy(
+        improve = "✍️ Behtar", expand = "📝 Lamba", shorten = "✂️ Chhota",
+        summarize = "📌 Khulasa", reply = "💬 Jawab", listening = "🔴 Sun raha",
+        stop = "⏹️ Roko", restore = "↩ Wapas", insert = "Laga do", close = "Band",
+        thinking = "AI soch raha hai…",
+        tapReply = "Jo reply pasand aye, us par tap karo:", jawab = "🎯 Jawab:"
+    ),
+    Lang.URDU to EnStrings.copy(
+        improve = "✍️ بہتر", expand = "📝 لمبا", shorten = "✂️ مختصر",
+        summarize = "📌 خلاصہ", reply = "💬 جواب", mic = "🎤 مائیک",
+        listening = "🔴 سن رہا ہے", suno = "🔊 سنو", stop = "⏹️ روکو",
+        swipe = "👆 سوائپ", swipeOn = "👆 سوائپ آن", edit = "✏️ ایڈٹ",
+        restore = "↩ واپس", insert = "لگائیں", close = "بند کریں",
+        thinking = "AI سوچ رہا ہے…", tapReply = "پسندیدہ جواب پر ٹیپ کریں:",
+        jawab = "🎯 جواب:", tone = "🎭 لہجہ:", friendly = "دوستانہ",
+        professional = "پیشہ ورانہ", formal = "رسمی"
+    ),
+    Lang.AR to EnStrings.copy(
+        improve = "✍️ تحسين", expand = "📝 توسيع", shorten = "✂️ تقصير",
+        summarize = "📌 تلخيص", reply = "💬 رد", mic = "🎤 ميكروفون",
+        listening = "🔴 يستمع", suno = "🔊 نطق", stop = "⏹️ إيقاف",
+        swipe = "👆 سحب", swipeOn = "👆 السحب مفعل", edit = "✏️ تحرير",
+        restore = "↩ استرجاع", insert = "إدراج", close = "إغلاق",
+        thinking = "AI يفكر…", tapReply = "اضغط على الرد المناسب:",
+        jawab = "🎯 الرد:", tone = "🎭 النبرة:", friendly = "ودي",
+        professional = "مهني", formal = "رسمي"
+    ),
+    Lang.HI to EnStrings.copy(
+        improve = "✍️ सुधार", expand = "📝 लंबा", shorten = "✂️ छोटा",
+        summarize = "📌 सारांश", reply = "💬 जवाब", mic = "🎤 माइक",
+        listening = "🔴 सुन रहा है", suno = "🔊 सुनो", stop = "⏹️ रोको",
+        swipe = "👆 स्वाइप", swipeOn = "👆 स्वाइप ऑन", edit = "✏️ एडिट",
+        restore = "↩ वापस", insert = "लगाएँ", close = "बंद करें",
+        thinking = "AI सोच रहा है…", tapReply = "पसंदीदा जवाब पर टैप करें:",
+        jawab = "🎯 जवाब:", tone = "🎭 लहजा:", friendly = "दोस्ताना",
+        professional = "प्रोफेशनल", formal = "औपचारिक"
+    ),
+    Lang.PS to EnStrings.copy(
+        improve = "✍️ ښه کول", expand = "📝 اوږدول", shorten = "✂️ لنډول",
+        summarize = "📌 لنډیز", reply = "💬 ځواب", mic = "🎤 مایک",
+        listening = "🔴 اوره", suno = "🔊 لوستل", stop = "⏹️ ودرول",
+        swipe = "👆 سویپ", swipeOn = "👆 سویپ آن", edit = "✏️ سمول",
+        restore = "↩ بیرته", insert = "نښلول", close = "بندول",
+        thinking = "AI فکر کوي…", tapReply = "خوښ ځواب ټپ کړئ:",
+        jawab = "🎯 ځواب:", tone = "🎭 لحن:", friendly = "ملګری",
+        professional = "مسلکي", formal = "رسمي"
+    ),
+    Lang.PA to EnStrings.copy(
+        improve = "✍️ بہتر", expand = "📝 لمبا", shorten = "✂️ چھوٹا",
+        summarize = "📌 خلاصہ", reply = "💬 جواب", mic = "🎤 مائیک",
+        listening = "🔴 سن رہیا اے", suno = "🔊 سنو", stop = "⏹️ روکو",
+        swipe = "👆 سوائپ", swipeOn = "👆 سوائپ آن", edit = "✏️ ایڈٹ",
+        restore = "↩ واپس", insert = "لاؤ", close = "بند کرو",
+        thinking = "AI سوچدا اے…", tapReply = "پسند آلا جواب ٹیپ کرو:",
+        jawab = "🎯 جواب:", tone = "🎭 لہجہ:", friendly = "دوستانہ",
+        professional = "پیشہ ورانہ", formal = "رسمی"
+    ),
+    Lang.DE to EnStrings.copy(
+        translate = "✨ KI", improve = "✍️ Verbessern", expand = "📝 Erweitern",
+        shorten = "✂️ Kürzen", summarize = "📌 Zusammenfassen", reply = "💬 Antworten",
+        mic = "🎤 Mikro", listening = "🔴 Hört zu", suno = "🔊 Vorlesen",
+        stop = "⏹️ Stopp", swipe = "👆 Wischen", swipeOn = "👆 Wischen AN",
+        edit = "✏️ Bearbeiten", restore = "↩ Zurück", insert = "Einfügen",
+        close = "Schließen", thinking = "KI denkt nach…",
+        tapReply = "Tippe auf die passende Antwort:", jawab = "🎯 Antwort:",
+        tone = "🎭 Ton:", friendly = "Freundlich", professional = "Professionell",
+        formal = "Formell"
+    ),
+    Lang.ZH to EnStrings.copy(
+        improve = "✍️ 润色", expand = "📝 扩写", shorten = "✂️ 缩短",
+        summarize = "📌 总结", reply = "💬 回复", mic = "🎤 语音",
+        listening = "🔴 正在听", suno = "🔊 朗读", stop = "⏹️ 停止",
+        swipe = "👆 滑动输入", swipeOn = "👆 滑动开启", edit = "✏️ 编辑",
+        restore = "↩ 还原", insert = "插入", close = "关闭",
+        thinking = "AI 思考中…", tapReply = "点选你喜欢的回复:",
+        jawab = "🎯 回复:", tone = "🎭 语气:", friendly = "友好",
+        professional = "专业", formal = "正式"
+    ),
+    Lang.FR to EnStrings.copy(
+        translate = "✨ IA", improve = "✍️ Améliorer", expand = "📝 Développer",
+        shorten = "✂️ Raccourcir", summarize = "📌 Résumer", reply = "💬 Répondre",
+        mic = "🎤 Micro", listening = "🔴 Écoute", suno = "🔊 Lire",
+        stop = "⏹️ Stop", swipe = "👆 Glisser", swipeOn = "👆 Glisser ON",
+        edit = "✏️ Modifier", restore = "↩ Annuler", insert = "Insérer",
+        close = "Fermer", thinking = "L'IA réfléchit…",
+        tapReply = "Touche la réponse souhaitée :", jawab = "🎯 Réponse:",
+        tone = "🎭 Ton:", friendly = "Amical", professional = "Professionnel",
+        formal = "Formel"
+    ),
+    Lang.ES to EnStrings.copy(
+        translate = "✨ IA", improve = "✍️ Mejorar", expand = "📝 Ampliar",
+        shorten = "✂️ Acortar", summarize = "📌 Resumir", reply = "💬 Responder",
+        mic = "🎤 Micró", listening = "🔴 Escuchando", suno = "🔊 Leer",
+        stop = "⏹️ Parar", swipe = "👆 Deslizar", swipeOn = "👆 Deslizar ON",
+        edit = "✏️ Editar", restore = "↩ Deshacer", insert = "Insertar",
+        close = "Cerrar", thinking = "La IA piensa…",
+        tapReply = "Toca la respuesta que te guste:", jawab = "🎯 Respuesta:",
+        tone = "🎭 Tono:", friendly = "Amistoso", professional = "Profesional",
+        formal = "Formal"
+    )
+)
+
+// Key rows for script languages (Urdu, Arabic, Hindi, Pashto, Punjabi).
+private fun scriptRowsFor(lang: Lang): List<List<String>>? = when (lang) {
+    Lang.URDU -> listOf(
+        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ہ", "خ", "ح"),
+        listOf("ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک"),
+        listOf("ج", "چ", "ط", "ز", "ر", "ذ", "ڈ", "د", "پ"),
+        listOf("و", "ڑ", "ے", "گ", "ھ", "ں", "ؤ", "ئ", "آ", "۔")
+    )
+    Lang.AR -> listOf(
+        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح"),
+        listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك"),
+        listOf("ط", "ذ", "ئ", "ء", "ؤ", "ر", "ى", "ة", "و", "ز"),
+        listOf("ظ", "د", "ج", "ح", "خ", "ڤ", "ٱ", "إ", "أ", "آ")
+    )
+    Lang.HI -> listOf(
+        listOf("अ", "आ", "इ", "ई", "उ", "ऊ", "ए", "ऐ", "ओ", "औ"),
+        listOf("क", "ख", "ग", "घ", "ङ", "च", "छ", "ज", "झ", "ञ"),
+        listOf("ट", "ठ", "ड", "ढ", "ण", "त", "थ", "द", "ध", "न"),
+        listOf("प", "फ", "ब", "भ", "म", "य", "र", "ल", "व", "श")
+    )
+    Lang.PS -> listOf(
+        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح"),
+        listOf("ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک"),
+        listOf("ج", "چ", "ط", "ز", "ر", "ذ", "ډ", "د", "پ", "ټ"),
+        listOf("و", "ړ", "ې", "ۍ", "ګ", "ڼ", "ځ", "څ", "ږ", "ښ")
+    )
+    Lang.PA -> listOf(
+        listOf("ا", "ب", "پ", "ت", "ٹ", "ث", "ج", "چ", "ح", "خ"),
+        listOf("د", "ڈ", "ذ", "ر", "ڑ", "ز", "ژ", "س", "ش", "ص"),
+        listOf("ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ک", "گ", "ل"),
+        listOf("م", "ن", "ں", "و", "ہ", "ھ", "ء", "ی", "ے", "آ")
+    )
+    else -> null
+}
+
+// Suggestions: 3 different words, never the word already typed.
+private fun suggestWords(language: Lang, typed: String): List<String> {
+    val list = (wordlists[language] ?: emptyList()) + (extraWords[language] ?: emptyList())
+    val seen = HashSet<String>()
+    val out = ArrayList<String>()
+    val exclude = typed.lowercase()
+    fun add(word: String) {
+        val key = word.lowercase()
+        if (word.isNotEmpty() && key != exclude && seen.add(key) && out.size < 3) out.add(word)
+    }
+    if (typed.isNotEmpty()) {
+        list.filter { it.startsWith(typed, true) && !it.equals(typed, true) }.forEach { add(it) }
+        if (out.size < 3) {
+            list.filter { it.contains(typed, true) && !it.equals(typed, true) }.forEach { add(it) }
+        }
+    }
+    if (out.size < 3) list.forEach { add(it) }
+    return out
+}
+
+private fun targetName(code: String): String = when (code) {
+    "roman" -> "Roman Urdu (Urdu written in English letters, like: bhai kal ana hai). " +
+        "Do NOT use Urdu script and do NOT use Hindi words."
+    "urdu" -> "Urdu script (Pakistani Urdu, Nastaliq style words). " +
+        "Do NOT use Hindi/Devanagari script."
+    "ar" -> "Arabic (Modern Standard Arabic)"
+    "hi" -> "Hindi (Devanagari script)"
+    "ps" -> "Pashto"
+    "pa" -> "Punjabi (Shahmukhi script)"
+    "de" -> "German"
+    "zh" -> "Chinese (Simplified)"
+    "fr" -> "French"
+    "es" -> "Spanish"
+    else -> "natural English"
+}
+
+private fun targetShortName(code: String): String = when (code) {
+    "roman" -> "Roman Urdu (English letters)"
+    "urdu" -> "Urdu script"
+    "ar" -> "Arabic"
+    "hi" -> "Hindi"
+    "ps" -> "Pashto"
+    "pa" -> "Punjabi"
+    "de" -> "German"
+    "zh" -> "Chinese"
+    "fr" -> "French"
+    "es" -> "Spanish"
+    else -> "English"
+}
+
+private val targetOptions = listOf(
+    "en" to "English", "roman" to "Roman", "urdu" to "اردو", "ar" to "العربية",
+    "hi" to "हिन्दी", "ps" to "پښتو", "pa" to "پنجابی", "de" to "German",
+    "zh" to "中文", "fr" to "Français", "es" to "Español"
+)
 
 private enum class Mode { LETTERS, SYMBOLS, EMOJI, CLIPBOARD, EDIT }
 private enum class ShiftState { OFF, SHIFT, CAPS }
@@ -301,7 +534,15 @@ private val extraWords = mapOf(
         "walay", "wapas", "warid", "wasi", "wasool", "watan", "wazir", "wazeh", "weham", "wohi", "ya",
         "yaad", "yaar", "yahan", "yahi", "yakeen", "yani", "ye", "yehi", "yun", "zaban", "zada", "zameen",
         "zamana", "zanjeer", "zati", "ziada", "zindagi", "zor",),
-    Lang.URDU to listOf("امی","ابو","بہن","بیٹا","بیٹی","بابا","ماما","چچا","صبح","شام","رات","دن","ہفتہ","مہینہ","سال","وقت","دیر","جلدی","کھانا","پانی","چائے","روٹی","سالن","چاول","گوشت","سبزی","پھل","دودھ","اسکول","کالج","دفتر","بازار","شہر","گاؤں","محلہ","گلی","سڑک","موبائل","فون","پیغام","تصویر","ویڈیو","انٹرنیٹ","کمپیوٹر","برا","بڑا","چھوٹا","نیا","پرانا","گرم","ٹھنڈا","مشکل","آسان","خوش","اداس","تھکا","بیمار","آنا","جانا","پینا","سونا","اٹھنا","بیٹھنا","چلنا","دوڑنا","لکھنا","پڑھنا","سننا","بولنا","دیکھنا","سمجھنا","سوچنا","چاہنا","دینا","لینا","مبارک","سالگرہ","خوشی","غم","محبت","دوستی","رشتہ","شادی","بچہ","پیسہ","روپے","مہنگا","سستا","قیمت","دکان","چیز","سامان","کپڑے","کتاب","قلم","کاغذ")
+    Lang.URDU to listOf("امی","ابو","بہن","بیٹا","بیٹی","بابا","ماما","چچا","صبح","شام","رات","دن","ہفتہ","مہینہ","سال","وقت","دیر","جلدی","کھانا","پانی","چائے","روٹی","سالن","چاول","گوشت","سبزی","پھل","دودھ","اسکول","کالج","دفتر","بازار","شہر","گاؤں","محلہ","گلی","سڑک","موبائل","فون","پیغام","تصویر","ویڈیو","انٹرنیٹ","کمپیوٹر","برا","بڑا","چھوٹا","نیا","پرانا","گرم","ٹھنڈا","مشکل","آسان","خوش","اداس","تھکا","بیمار","آنا","جانا","پینا","سونا","اٹھنا","بیٹھنا","چلنا","دوڑنا","لکھنا","پڑھنا","سننا","بولنا","دیکھنا","سمجھنا","سوچنا","چاہنا","دینا","لینا","مبارک","سالگرہ","خوشی","غم","محبت","دوستی","رشتہ","شادی","بچہ","پیسہ","روپے","مہنگا","سستا","قیمت","دکان","چیز","سامان","کپڑے","کتاب","قلم","کاغذ"),
+    Lang.AR to listOf("مرحبا","كيف","أنت","هذا","هذه","نعم","لا","شكرا","من","فضلك","صباح","مساء","ليل","يوم","اليوم","غدا","أمس","بيت","عمل","مدرسة","صديق","أخ","أخت","أم","أب","ماء","طعام","شاي","قهوة","كتاب","هاتف","رسالة","سلام","خير","كثير","قليل","جيد","جميل","كبير","صغير","سعيد","حزين","أحب","أريد","أعرف","أذهب","أفعل","متى","أين","كيف","لماذا","ماذا","هو","هي","نحن","هم","أنتم","أنا","كل","شيء","وقت","طريق","مدينة","بلد","لغة","كلمة"),
+    Lang.HI to listOf("है","हैं","क्या","और","मेरा","मेरी","तुम","आप","हम","यह","वह","नहीं","अच्छा","ठीक","कल","आज","अभी","भाई","दोस्त","घर","काम","बात","नमस्ते","धन्यवाद","कृपया","हाँ","ना","बहुत","थोड़ा","ज़्यादा","पहले","बाद","फिर","लेकिन","अगर","भी","करना","करो","हो","होगा","था","थी","गया","आया","रहा","रही","चाहिए","सकता","सकती","कैसे","कहाँ","कब","क्यों","कितना","पानी","खाना","चाय","स्कूल","फ़ोन","संदेश","समय","दिन","रात","सुबह","शाम","प्यार","खुशी","दिल","ज़िंदगी","दुनिया","लोग","किताब","पैसा","बाज़ार","शहर","गाँव"),
+    Lang.PS to listOf("ښه","بد","هو","ده","زه","ته","موږ","تاسو","هغه","دا","دی","نه","څنګه","ولې","چېرته","کله","څه","څوک","او","خو","بیا","نن","سبا","پرون","سهار","ماښام","شپه","ورځ","کور","کار","ښوونځی","ملګری","ورور","خور","مور","پلار","اوبه","ډوډۍ","چای","کتاب","تلیفون","پیغام","سلام","مننه","مهرباني","سم","ډېر","لږ","لوی","کوچنی","خوشحال","غمجن","ښکلی","ژوند","نړۍ","خلک","وخت","لار","ښار","کلی"),
+    Lang.PA to listOf("ہے","ہن","کی","تے","میرا","میری","تُساں","میں","اوہ","ایہ","نہیں","چنگا","ٹھیک","کل","اج","ہنے","ویر","دوست","گھر","کم","گل","سلام","شکریہ","مہربانی","ہاں","نہ","بہت","تھوڑا","زیادہ","پہلاں","بعد","فیر","پر","جے","وی","کرنا","کرو","ہو","ہووے","سی","گئیا","آیا","رہا","چاہیدا","سکدا","کیویں","کِتھے","کدوں","کیوں","کِنّا","پانی","کھانا","چاہ","سکول","فون","پیغام","ویلا","دن","رات","سویر","شام","پیار","خوشی","دل","زندگی","دنیا","لوک","کتاب","پیسہ","بازار","شہر","پنڈ"),
+    Lang.DE to listOf("der","die","das","und","ist","nicht","ich","du","wir","sie","es","ein","eine","mit","für","auf","von","zu","den","dem","sich","auch","aber","wie","was","wer","wo","wann","warum","weil","noch","schon","sehr","mehr","kann","muss","will","haben","sein","werden","geht","gut","schlecht","danke","bitte","hallo","ja","nein","heute","morgen","gestern","haus","arbeit","schule","freund","bruder","schwester","mutter","vater","wasser","essen","tee","kaffee","buch","telefon","nachricht","zeit","tag","nacht","abend","liebe","glück","leben","welt","leute","stadt","land","straße","geld","markt","schön","groß","klein","neu","alt","schnell","langsam"),
+    Lang.ZH to listOf("的","我","你","他","她","我们","你们","他们","是","不","有","在","了","这","那","和","就","也","都","很","好","谢谢","请","你好","早安","晚上好","今天","明天","昨天","现在","家","工作","学校","朋友","兄弟","姐妹","妈妈","爸爸","水","饭","茶","咖啡","书","手机","信息","时间","白天","晚上","早上","爱","开心","生活","世界","人","城市","国家","钱","市场","漂亮","大","小","新","旧","快","慢"),
+    Lang.FR to listOf("le","la","les","et","est","ne","pas","je","tu","nous","vous","ils","un","une","de","du","des","pour","avec","sur","dans","que","qui","quoi","où","quand","pourquoi","parce","encore","déjà","très","plus","peut","doit","veut","avoir","être","aller","bien","merci","plaît","bonjour","oui","non","aujourd'hui","demain","hier","maison","travail","école","ami","frère","sœur","mère","père","eau","nourriture","thé","café","livre","téléphone","message","temps","jour","nuit","matin","soir","amour","bonheur","vie","monde","gens","ville","pays","rue","argent","marché","beau","grand","petit","nouveau","vieux","vite","lentement"),
+    Lang.ES to listOf("el","la","los","las","y","es","no","yo","tú","nosotros","ellos","un","una","de","del","para","con","sobre","en","que","quién","qué","dónde","cuándo","porque","todavía","ya","muy","más","puede","debe","quiere","tener","ser","ir","bien","gracias","favor","hola","sí","hoy","mañana","ayer","casa","trabajo","escuela","amigo","hermano","hermana","madre","padre","agua","comida","té","café","libro","teléfono","mensaje","tiempo","día","noche","tarde","amor","felicidad","vida","mundo","gente","ciudad","país","calle","dinero","mercado","bonito","grande","pequeño","nuevo","viejo","rápido","lento")
 )
 
 private val emojiKeywords = mapOf(
@@ -386,10 +627,14 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
             when (prefs.getString("flutter.default_lang", "en")) {
                 "roman" -> Lang.ROMAN
                 "urdu" -> Lang.URDU
-                "en" -> Lang.EN
+                "ar" -> Lang.AR
+                "hi" -> Lang.HI
+                "ps" -> Lang.PS
+                "pa" -> Lang.PA
                 "de" -> Lang.DE
                 "zh" -> Lang.ZH
                 "fr" -> Lang.FR
+                "es" -> Lang.ES
                 else -> Lang.EN
             }
         )
@@ -422,9 +667,14 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
             Lang.ROMAN -> "Roman Urdu (English letters). Roman Urdu is NOT Hindi."
             Lang.URDU -> "Urdu script (Pakistani Urdu). Do NOT use Hindi/Devanagari."
             Lang.EN -> "English"
+            Lang.AR -> "Arabic"
+            Lang.HI -> "Hindi (Devanagari)"
+            Lang.PS -> "Pashto"
+            Lang.PA -> "Punjabi (Shahmukhi)"
             Lang.DE -> "German"
             Lang.ZH -> "Chinese"
             Lang.FR -> "French"
+            Lang.ES -> "Spanish"
         }
         val prompt = "You are the suggestion engine of a Pakistani keyboard. " +
             "The user just finished this sentence in $langName: \"$sentence\". " +
@@ -803,6 +1053,7 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
     }
 
     fun runAi(kind: String) {
+        val s = L10n[lang] ?: EnStrings
         val text = bridge.textBeforeCursor().trim()
         if (text.isEmpty()) {
             Toast.makeText(context, "Pehle kuch likho, phir AI dabao", Toast.LENGTH_SHORT).show()
@@ -824,13 +1075,7 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
         }
         val prompt = when (kind) {
             "translate" -> {
-                val target = when (targetLang) {
-                    "roman" -> "Roman Urdu (Urdu written in English letters, like: bhai kal ana hai). " +
-                        "Do NOT use Urdu script and do NOT use Hindi words."
-                    "urdu" -> "Urdu script (Pakistani Urdu, Nastaliq style words). " +
-                        "Do NOT use Hindi/Devanagari script."
-                    else -> "natural English"
-                }
+                val target = targetName(targetLang)
                 "You are a translation engine for a Pakistani keyboard. " +
                     "Translate the text into $target. " +
                     "Roman Urdu is NOT Hindi. Keep names, numbers and emoji unchanged. " +
@@ -848,11 +1093,7 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
             "summarize" -> "Is text ka khulasa 1-2 jumlon mein do, zaban wahi " +
                 "rakho. Sirf khulasa do:\n$text"
             else -> {
-                val target = when (targetLang) {
-                    "roman" -> "Roman Urdu (English letters)"
-                    "urdu" -> "Urdu script"
-                    else -> "English"
-                }
+                val target = targetShortName(targetLang)
                 "Write 3 short, natural replies to this message in $target. " +
                     "Roman Urdu is NOT Hindi. " +
                     toneText + "Number them 1. 2. 3. each on its own line, nothing else.\n\nMessage: $text"
@@ -861,12 +1102,12 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
         aiKind = kind
         aiOriginal = text
         aiTitle = when (kind) {
-            "translate" -> "✨ AI Translate"
-            "improve" -> "✍️ Improve"
-            "expand" -> "📝 Expand"
-            "shorten" -> "✂️ Shorten"
-            "summarize" -> "📌 Summarize"
-            else -> "💬 Smart Replies"
+            "translate" -> s.translate
+            "improve" -> s.improve
+            "expand" -> s.expand
+            "shorten" -> s.shorten
+            "summarize" -> s.summarize
+            else -> s.reply
         }
         aiResult = ""
         aiLoading = true
@@ -889,26 +1130,18 @@ fun KeyboardScreen(bridge: KeyboardInputBridge, sensitive: Boolean, settingsVers
         Toast.makeText(context, "Phase 2 mein aayega", Toast.LENGTH_SHORT).show()
     }
 
-fun cycleLang(direction: Int) {
-        val order = listOf(Lang.EN, Lang.ROMAN, Lang.URDU, Lang.DE, Lang.ZH, Lang.FR)
+    fun cycleLang(direction: Int) {
+        val order = Lang.entries.toList()
         val index = order.indexOf(lang)
         lang = order[(index + direction + order.size) % order.size]
         mode = Mode.LETTERS
         shift = ShiftState.OFF
         currentWord = ""
-        // Keep word lists fixed - don't change based on language
-        // Only update the display language preference
-        prefs.edit().putString(
-            "flutter.default_lang",
-            when (lang) { Lang.ROMAN -> "roman"; Lang.URDU -> "urdu"; Lang.EN -> "en"; Lang.DE -> "de"; Lang.ZH -> "zh"; Lang.FR -> "fr" }
-        ).apply()
+        aiSuggestions = emptyList()
+        aiTitle = ""
+        sentenceEndPending = false
+        prefs.edit().putString("flutter.default_lang", lang.name.lowercase()).apply()
         Toast.makeText(context, lang.label, Toast.LENGTH_SHORT).show()
-    }
-
-    // Language selector shown on globe press - user chooses, but keywords stay same
-    fun showLanguageList() {
-        // Just toast the selection, keywords remain unchanged
-        Toast.makeText(context, "Language selection - keywords unchanged", Toast.LENGTH_SHORT).show()
     }
 
     fun onKey(act: Act) {
@@ -927,7 +1160,7 @@ fun cycleLang(direction: Int) {
                         aiSuggestions = emptyList()
                     }
                 }
-                if (lang != Lang.URDU && text.length == 1 && text[0].isLetter()) {
+                if (lang.latin && text.length == 1 && text[0].isLetter()) {
                     text = if (shift == ShiftState.OFF) text.lowercase() else text.uppercase()
                     if (shift == ShiftState.SHIFT) shift = ShiftState.OFF
                 }
@@ -950,10 +1183,7 @@ fun cycleLang(direction: Int) {
             Act.Symbols -> mode = Mode.SYMBOLS
             Act.Letters -> mode = Mode.LETTERS
             Act.Emoji -> mode = Mode.EMOJI
-            Act.Globe -> {
-                // Show language list - user selects, but keywords stay unchanged
-                showLanguageList()
-            }
+            Act.Globe -> cycleLang(1)
             Act.Space -> {
                 // Sentence-end AI suggestion trigger
                 val beforeSpace = bridge.textBeforeCursor()
@@ -982,15 +1212,7 @@ fun cycleLang(direction: Int) {
                 } else {
                     bridge.commit(" ")
                 }
-                // Auto language: Roman Urdu ke khaas alfaaz dikhen to mode badal do
-                val words = bridge.textBeforeCursor().lowercase()
-                    .split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
-                val romanHits = words.count { it in romanMarkers }
-                if (romanHits >= 2 && lang == Lang.EN) {
-                    lang = Lang.ROMAN
-                    prefs.edit().putString("flutter.default_lang", "roman").apply()
-                    Toast.makeText(context, "Roman Urdu mode", Toast.LENGTH_SHORT).show()
-                }
+                // Layout changes only via the globe key (no automatic switching).
                 currentWord = ""
             }
             Act.Enter -> {
@@ -1020,19 +1242,24 @@ fun cycleLang(direction: Int) {
     KeyHandlers.cycleLang = { dir -> cycleLang(dir) }
     KeyHandlers.version = settingsVersion
 
+    val kbStrings = L10n[lang] ?: EnStrings
+    val screenH = LocalConfiguration.current.screenHeightDp
+    // AI panel body is bounded and scrolls inside, so the keyboard never grows
+    // over the app text box.
+    val panelBodyMax = (screenH * 0.17f).coerceIn(92f, 140f).dp
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp)
             .background(P.bg)
     ) {
         val maxW = maxWidth
         val landscape = maxW > 600.dp
         val keyH: Dp = when {
-            landscape -> 36.dp
-            maxW < 340.dp -> 42.dp
-            maxW > 480.dp -> 50.dp
-            else -> 46.dp
+            landscape -> 38.dp
+            maxW < 340.dp -> 44.dp
+            maxW > 480.dp -> 52.dp
+            else -> 48.dp
         }
         val numberH: Dp = if (landscape) 26.dp else 30.dp
         val fontSize = if (maxW < 340.dp) 16.sp else 19.sp
@@ -1045,28 +1272,39 @@ fun cycleLang(direction: Int) {
                 .padding(horizontal = Kb.PadH, vertical = Kb.PadV),
             verticalArrangement = Arrangement.spacedBy(Kb.Gap)
         ) {
-            // AI result panel
-            if (aiTitle.isNotEmpty()) {
+            // AI result panel (card style, bounded height, scrolls inside)
+            if (!sensitive && aiTitle.isNotEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .shadow(3.dp, RoundedCornerShape(Kb.RadiusPanel),
+                        .shadow(4.dp, RoundedCornerShape(Kb.RadiusPanel),
                             ambientColor = P.shadow, spotColor = P.shadow)
                         .clip(RoundedCornerShape(Kb.RadiusPanel))
                         .background(Brush.verticalGradient(listOf(P.keyHi, P.keyLo)))
                         .border(1.dp, Emerald.copy(alpha = 0.35f),
                             RoundedCornerShape(Kb.RadiusPanel))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(aiTitle, color = Emerald, fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        Text("✕", color = P.gray, fontSize = 16.sp,
-                            modifier = Modifier.clickable { aiTitle = "" }.padding(4.dp))
+                            fontWeight = FontWeight.Bold, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f))
+                        Chip(kbStrings.close, width = 92.dp) { aiTitle = "" }
                     }
+                    HorizontalDivider(color = P.edge)
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .heightIn(max = panelBodyMax)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                     if (aiLoading) {
-                        Text("AI soch raha hai…", color = P.text, fontSize = 14.sp)
+                        Text(kbStrings.thinking, color = P.text, fontSize = 14.sp)
                     } else if (aiKind == "replies" && aiResult.isNotEmpty() &&
                         !aiResult.startsWith("⚠️")) {
                         // Har reply alag card: jis par tap karo, sirf wahi lagega
@@ -1074,7 +1312,7 @@ fun cycleLang(direction: Int) {
                             .split(Regex("(?m)^\\s*[123][.)]\\s*"))
                             .map { it.trim() }
                             .filter { it.isNotEmpty() }
-                        Text("Jo reply pasand aye, us par tap karo:",
+                        Text(kbStrings.tapReply,
                             color = P.gray, fontSize = 12.sp)
                         options.forEach { option ->
                             Box(
@@ -1094,92 +1332,113 @@ fun cycleLang(direction: Int) {
                                 Text(option, color = P.text, fontSize = 14.sp)
                             }
                         }
-                        Chip("Band karo") { aiTitle = "" }
+                        Chip(kbStrings.close, width = 110.dp) { aiTitle = "" }
                     } else {
-                        Text(aiResult, color = P.text, fontSize = 14.sp, maxLines = 3)
+                        Text(aiResult, color = P.text, fontSize = 14.sp)
                         if (aiResult.isNotEmpty() && !aiResult.startsWith("⚠️")) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Chip("Insert", primary = true) {
+                                Chip(kbStrings.insert, primary = true, width = 110.dp) {
                                     bridge.replaceBeforeCursor(aiOriginal, aiResult)
                                     lastInserted = aiResult
                                     lastOriginal = aiOriginal
                                     aiTitle = ""
                                     currentWord = ""
                                 }
-                                Chip("Band karo") { aiTitle = "" }
+                                Chip(kbStrings.close, width = 110.dp) { aiTitle = "" }
                             }
                         }
                     }
-                }
-            }
-            // Target language selector (sirf AI panel ke sath, warna row nahi)
-            if (!sensitive && aiTitle.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("🎯 Jawab:", color = P.gray, fontSize = 12.sp)
-                    listOf("en" to "English", "roman" to "Roman", "urdu" to "اردو", "de" to "German", "zh" to "Chinese", "fr" to "French").forEach { (code, label) ->
-                        val selected = targetLang == code
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (selected) Emerald else P.key)
-                                .clickable {
+                    } // end scroll body
+                    HorizontalDivider(color = P.edge)
+                    // Jawab row (target language) — inside the card, 8dp gap
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(kbStrings.jawab, color = P.gray, fontSize = 11.sp, maxLines = 1)
+                        Row(
+                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            targetOptions.forEach { (code, label) ->
+                                SelectChip(label, targetLang == code, 82.dp) {
                                     targetLang = code
                                     prefs.edit().putString("flutter.target_lang", code).apply()
                                 }
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                            }
+                        }
+                    }
+                    // Tone row — compact, inside the card
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(kbStrings.tone, color = P.gray, fontSize = 11.sp, maxLines = 1)
+                        Row(
+                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                label,
-                                color = if (selected) White else P.text,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                            )
+                            listOf(
+                                "friendly" to kbStrings.friendly,
+                                "professional" to kbStrings.professional,
+                                "formal" to kbStrings.formal
+                            ).forEach { (code, label) ->
+                                SelectChip(label, tone == code, 96.dp) {
+                                    tone = code
+                                    prefs.edit().putString("flutter.tone", code).apply()
+                                    if (aiKind.isNotEmpty()) runAi(aiKind)
+                                }
+                            }
                         }
                     }
                 }
             }
-            // Tone selector (sirf AI panel ke sath)
-            if (!sensitive && aiTitle.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("🎭 Tone:", color = P.gray, fontSize = 12.sp)
-                    listOf("friendly" to "Friendly", "professional" to "Professional", "formal" to "Formal")
-                        .forEach { (code, label) ->
-                            val selected = tone == code
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (selected) Emerald else P.key)
-                                    .clickable {
-                                        tone = code
-                                        prefs.edit().putString("flutter.tone", code).apply()
-                                        if (aiKind.isNotEmpty()) runAi(aiKind)
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(label, color = if (selected) White else P.text, fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                            }
-                        }
-                }
-            }
-            // Toolbar
+            // Toolbar (scrolls sideways, all chips same height, labels follow the keyboard language)
             Row(
                 modifier = Modifier.fillMaxWidth().height(36.dp)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (!sensitive) {
+                    if (lastOriginal.isNotEmpty()) {
+                        Chip(kbStrings.restore) {
+                            bridge.replaceBeforeCursor(lastInserted, lastOriginal)
+                            lastOriginal = ""
+                            lastInserted = ""
+                            currentWord = ""
+                        }
+                    }
+                    Chip(kbStrings.translate, primary = true) { runAi("translate") }
+                    Chip(kbStrings.improve) { runAi("improve") }
+                    Chip(kbStrings.expand) { runAi("expand") }
+                    Chip(kbStrings.shorten) { runAi("shorten") }
+                    Chip(kbStrings.summarize) { runAi("summarize") }
+                    Chip(kbStrings.reply) { runAi("replies") }
+                    Chip(if (listening) kbStrings.listening else kbStrings.mic) {
+                        if (!listening) startVoice()
+                    }
+                    Chip(if (speaking) kbStrings.stop else kbStrings.suno,
+                        onClick = { readAloud() },
+                        onLongClick = { cycleSunoLongPress() })
+                    Chip(if (swipeMode) kbStrings.swipeOn else kbStrings.swipe) {
+                        swipeMode = !swipeMode
+                        if (swipeMode) Toast.makeText(context,
+                            "Swipe mode ON — letters par ungli ghaseeto",
+                            Toast.LENGTH_SHORT).show()
+                    }
+                    Chip(kbStrings.edit) {
+                        mode = if (mode == Mode.EDIT) Mode.LETTERS else Mode.EDIT
+                    }
+                }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(Kb.RadiusKey))
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(50))
                         .background(
                             if (mode == Mode.CLIPBOARD) Brush.verticalGradient(listOf(EmeraldHi, Emerald))
                             else Brush.verticalGradient(listOf(P.keyHi, P.keyLo))
@@ -1187,73 +1446,38 @@ fun cycleLang(direction: Int) {
                         .border(
                             1.dp,
                             if (mode == Mode.CLIPBOARD) EmeraldLo.copy(alpha = 0.5f) else P.edge,
-                            RoundedCornerShape(Kb.RadiusKey)
+                            RoundedCornerShape(50)
                         )
                         .clickable {
                             loadClips()
                             mode = if (mode == Mode.CLIPBOARD) Mode.LETTERS
                                 else Mode.CLIPBOARD
                         }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 11.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text("📋", fontSize = 14.sp)
                 }
-                if (!sensitive) {
-                    if (lastOriginal.isNotEmpty()) {
-                        Chip("↩ Restore") {
-                            bridge.replaceBeforeCursor(lastInserted, lastOriginal)
-                            lastOriginal = ""
-                            lastInserted = ""
-                            currentWord = ""
-                        }
-                    }
-                    Chip("✨ AI", primary = true) { runAi("translate") }
-                    Chip("✍️ Improve") { runAi("improve") }
-                    Chip("📝 Expand") { runAi("expand") }
-                    Chip("✂️ Shorten") { runAi("shorten") }
-                    Chip("📌 Summarize") { runAi("summarize") }
-                    Chip("💬 Reply") { runAi("replies") }
-                    Chip(if (listening) "🔴 Sun raha" else "🎤 Mic") {
-                        if (!listening) startVoice()
-                    }
-                    Chip(if (speaking) "⏹️ Roko" else "🔊 Suno",
-                        onClick = { readAloud() },
-                        onLongClick = { cycleSunoLongPress() })
-                    Chip(if (swipeMode) "👆 Swipe ON" else "👆 Swipe") {
-                        swipeMode = !swipeMode
-                        if (swipeMode) Toast.makeText(context,
-                            "Swipe mode ON — letters par ungli ghaseeto",
-                            Toast.LENGTH_SHORT).show()
-                    }
-                    Chip("✏️ Edit") {
-                        mode = if (mode == Mode.EDIT) Mode.LETTERS else Mode.EDIT
-                    }
-                }
+                Spacer(Modifier.width(2.dp))
             }
 
-            // Suggestion strip
+            // Suggestion strip: 3 different words, never the word already typed
             if (suggestionsOn && !sensitive && mode == Mode.LETTERS) {
-                val list = (wordlists[lang] ?: emptyList()) + (extraWords[lang] ?: emptyList())
-                val prefix = list.filter {
-                    it.startsWith(currentWord, ignoreCase = true) && it != currentWord
-                }
-                val contains = list.filter {
-                    it.contains(currentWord, ignoreCase = true) && it != currentWord
-                }
-                val localFound = when {
-                    currentWord.isEmpty() -> list.take(3)
-                    prefix.isNotEmpty() -> prefix.take(3)
-                    contains.isNotEmpty() -> contains.take(3)
-                    else -> list.take(3)
-                }
-                val found = if (aiSuggestions.isNotEmpty()) aiSuggestions else localFound
+                val localFound = suggestWords(lang, currentWord)
+                val found = if (aiSuggestions.isNotEmpty()) {
+                    val aiList = aiSuggestions
+                        .filter { it.isNotBlank() && !it.equals(currentWord, true) }
+                        .distinctBy { it.lowercase() }
+                        .take(3)
+                    (aiList + localFound).distinctBy { it.lowercase() }.take(3)
+                } else localFound
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(30.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.fillMaxWidth().height(32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Kb.Gap)
                 ) {
                     found.forEach { word ->
                         Box(
-                            modifier = Modifier.weight(1f).height(30.dp)
+                            modifier = Modifier.weight(1f).height(32.dp)
                                 .clip(RoundedCornerShape(Kb.RadiusKey))
                                 .background(P.key.copy(alpha = 0.55f))
                                 .border(1.dp, Emerald.copy(alpha = 0.18f),
@@ -1283,19 +1507,20 @@ fun cycleLang(direction: Int) {
 
             when (mode) {
                 Mode.LETTERS -> {
-                    if (lang == Lang.URDU) {
-                        UrduRows(keyH, fontSize, shift, ::onKey, bridge)
+                    val scriptRows = scriptRowsFor(lang)
+                    if (scriptRows != null) {
+                        ScriptRows(scriptRows, keyH, fontSize, shift, ::onKey, bridge)
                     } else if (swipeMode) {
                         Box {
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(Kb.Gap)
                             ) {
                                 EnglishRows(keyH, fontSize, shift, ::onKey, bridge)
                             }
                             Box(
                                 modifier = Modifier.matchParentSize()
                                     .pointerInput(lang) {
-                                        val gap = 4.dp.toPx()
+                                        val gap = Kb.Gap.toPx()
                                         val w = size.width
                                         val rowH =
                                             (size.height - 2f * gap) / 3f
@@ -1606,7 +1831,7 @@ fun cycleLang(direction: Int) {
             // Bottom row: total weight 10 (emoji mode mein nahi)
             if (mode != Mode.EMOJI) Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(Kb.Gap)
             ) {
                 if (mode == Mode.LETTERS) {
                     KeyButton(KeySpec("?123", Act.Symbols, 1.5f), keyH, 16.sp, shift, ::onKey, bridge,
@@ -1643,9 +1868,10 @@ fun cycleLang(direction: Int) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("< ${lang.label} >", color = Emerald, fontSize = 12.sp,
+                    Text("< ${lang.label} >", color = Emerald, fontSize = 11.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1,
-                        softWrap = false, overflow = TextOverflow.Clip)
+                        softWrap = false, overflow = TextOverflow.Clip,
+                        modifier = Modifier.padding(horizontal = 4.dp))
                 }
                 KeyButton(KeySpec(".", Act.Char(".")), keyH, fontSize, shift, ::onKey, bridge,
                     Modifier.weight(1f))
@@ -1653,16 +1879,20 @@ fun cycleLang(direction: Int) {
                     Modifier.weight(2f), bg = Emerald)
             }
 
-            // Hide stripe
+            // Hide stripe: 48dp touch area, icon 24dp or more
             Row(
-                modifier = Modifier.fillMaxWidth().height(28.dp),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("⌄", color = P.gray, fontSize = 32.sp,
+                Box(
                     modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clickable { onKey(Act.Hide) }
-                        .padding(horizontal = 16.dp))
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onKey(Act.Hide) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("⌄", color = P.gray, fontSize = 28.sp)
+                }
                 Spacer(Modifier.weight(1f))
             }
         }
@@ -1673,10 +1903,12 @@ fun cycleLang(direction: Int) {
 @Composable
 private fun Chip(
     label: String, onLongClick: (() -> Unit)? = null,
-    primary: Boolean = false, onClick: () -> Unit
+    primary: Boolean = false, width: Dp? = null, onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(50)
     val base = Modifier
+        .then(if (width != null) Modifier.width(width) else Modifier)
+        .height(34.dp)
         .then(
             if (primary) Modifier.shadow(2.dp, shape,
                 ambientColor = P.shadow, spotColor = P.shadow) else Modifier
@@ -1691,13 +1923,45 @@ private fun Chip(
         modifier = (if (onLongClick != null)
             base.combinedClickable(onClick = onClick, onLongClick = onLongClick)
         else base.clickable { onClick() })
-            .padding(horizontal = 11.dp, vertical = 6.dp)
+            .padding(horizontal = 9.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             label,
             color = if (primary) White else P.text,
-            fontSize = 12.sp,
-            fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium
+            fontSize = 11.sp,
+            fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun SelectChip(label: String, selected: Boolean, width: Dp, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(30.dp)
+            .clip(shape)
+            .background(
+                if (selected) Brush.verticalGradient(listOf(EmeraldHi, Emerald))
+                else Brush.verticalGradient(listOf(P.keyHi, P.keyLo))
+            )
+            .border(1.dp, if (selected) EmeraldLo.copy(alpha = 0.5f) else P.edge, shape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) White else P.text,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1714,7 +1978,7 @@ private fun EnglishRows(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Kb.Gap)
     ) {
         Spacer(Modifier.weight(0.5f))
         "asdfghjkl".forEach { c ->
@@ -1725,7 +1989,7 @@ private fun EnglishRows(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Kb.Gap)
     ) {
         val shiftLabel = if (shift == ShiftState.CAPS) "⇪" else "⇧"
         KeyButton(
@@ -1742,20 +2006,15 @@ private fun EnglishRows(
 }
 
 @Composable
-private fun UrduRows(
+private fun ScriptRows(
+    rows: List<List<String>>,
     keyH: Dp, fontSize: androidx.compose.ui.unit.TextUnit,
     shift: ShiftState, onKey: (Act) -> Unit, bridge: KeyboardInputBridge
 ) {
-    val rows = listOf(
-        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ہ", "خ", "ح"),
-        listOf("ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک"),
-        listOf("ج", "چ", "ط", "ز", "ر", "ذ", "ڈ", "د", "پ"),
-        listOf("و", "ڑ", "ے", "گ", "ھ", "ں", "ؤ", "ئ", "آ", "۔")
-    )
     rows.forEachIndexed { index, row ->
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(Kb.Gap)
         ) {
             row.forEach { c ->
                 KeyButton(KeySpec(c, Act.Char(c)), keyH, fontSize, shift, onKey, bridge,
@@ -1776,7 +2035,7 @@ private fun KeyRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Kb.Gap)
     ) {
         keys.forEach { spec ->
             KeyButton(spec, height, fontSize, shift, onKey, bridge, Modifier.weight(spec.weight))
@@ -1839,10 +2098,14 @@ private fun KeyButton(
     val shape = RoundedCornerShape(Kb.RadiusKey)
     val top = if (accent) EmeraldHi else P.keyHi
     val bottom = if (accent) Emerald else P.keyLo
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1f, label = "keyPress"
+    )
 
     Box(
         modifier = modifier
             .height(height)
+            .scale(pressScale)
             .shadow(
                 elevation = if (pressed) 1.dp else 2.dp,
                 shape = shape,
@@ -1857,7 +2120,7 @@ private fun KeyButton(
     ) {
         Text(
             spec.label,
-            color = if (accent) White else if (pressed) P.gray else P.text,
+            color = if (accent) White else if (pressed) Emerald else P.text,
             fontSize = fontSize,
             fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Medium,
             textAlign = TextAlign.Center, maxLines = 1
